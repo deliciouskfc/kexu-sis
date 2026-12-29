@@ -30,16 +30,17 @@ function settings(input) {
   return { major, year, term, filters: preferences(filters) }
 }
 
-function mount(ctx, config) {
+function mount(ctx, config, workspace) {
   const online = typeof ctx.http?.route === 'function'
   // Pre-24.1 hosts exposed the raw registry but had no dynamic navigation.
   const tab = typeof ctx.ui?.registerTab === 'function' && (!ctx.ui.getManifest || !!ctx.ui.scopeForPlugin)
   let registry = createRegistry(facts)
+  const native = online && tab && typeof workspace === 'function'
   const board = createBoard(ctx, online, tab, () => {
     // A superseded handbook download must not block the next request.
     registry.dispose()
     registry = createRegistry(facts)
-  })
+  }, native)
   const counts = { parsed: 0, studied: 0, scheduled: 0, compared: 0 }
   let disposed = false,
     active = null
@@ -234,7 +235,8 @@ function mount(ctx, config) {
         order: 94,
       }),
     )
-  if (ctx.ui?.registerCommand)
+  if (native) workspace(ctx, board)
+  else if (ctx.ui?.registerCommand)
     ctx.effect(() =>
       ctx.ui.registerCommand({
         id: id + '.open',
@@ -259,7 +261,7 @@ function mount(ctx, config) {
 }
 
 // Card state belongs to the current mount. Metrics expose counts and state only.
-export function createPlugin() {
+export function createPlugin(workspace = null) {
   let current
   return {
     name: id,
@@ -278,7 +280,7 @@ export function createPlugin() {
       current?.configure(next)
     },
     apply(ctx, config = {}) {
-      const instance = mount(ctx, config)
+      const instance = mount(ctx, config, workspace)
       current = instance
       ctx.effect(() => () => {
         if (current === instance) current = undefined

@@ -43,6 +43,7 @@ internal sealed partial class MainForm:Form {
    var scale=Math.Max(1f,g.DpiX/96f);
    Size=new Size(Math.Min((int)(1170*scale),a.Width-32),Math.Min((int)(850*scale),a.Height-24));
   }
+  if(Start.AlicePage)SetUpAlicePage();
   ui.Dock=DockStyle.Fill;ui.DefaultBackgroundColor=BackColor;
   ui.AllowExternalDrop=true;Controls.Add(ui);
   Shown+=async(s,e)=>await Initialize();
@@ -122,6 +123,8 @@ internal sealed partial class MainForm:Form {
   }
  }
  async Task<object> HandleRequest(string op,Dictionary<string,object> r){
+  if(Start.AlicePage&&op=="pageReady")return AcknowledgePage(r);
+  if(Start.AlicePage&&op=="pageMode")return ChangePageMode(Str(r,"action"));
   if(op=="registry")return await RegistryPlans.Fetch(Str(r,"url"),Bool(r,"refresh"));
   if(op=="openRegistry"){
    var official=RegistryPlans.Check(Str(r,"url"));
@@ -134,6 +137,7 @@ internal sealed partial class MainForm:Form {
   if(op=="planFocus"&&IsPlanning){ShowFront();return true;}
   if(op=="writerStatus")return new{older=!Start.CanWrite()};
   if(op=="ready"){
+   if(Start.AlicePage)return new{ready=true,page=PageCommand(),older=!Start.CanWrite()};
    var path=Start.Initial;
    if(!initialRead&&!String.IsNullOrWhiteSpace(path)){
     initialRead=true;

@@ -1,6 +1,8 @@
-# 课序 · Alice 版 1.6.0
+# 课序 · 工作台 1.7.0
 
-**直接用 [KeXu-Alice.exe](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Alice.exe)**。这是 Windows 10/11 x64 工作台 1.6.0，内置 AL-1S Cordis 23.1.0 和 `kexu-sis` 1.2.0。无需先装市场插件，右上角「AL-1S」可查看状态。打开新版前请先关闭正在操作 SIS 的旧版工作台。
+**在 Alice 中用**　安装 [Windows 独立页版](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.7.0/KeXu-Alice-Page-1.4.0.exe) 后点「课序 → 打开工作台」。安装助手包含整个工作台。[查看按钮位置和安装步骤](alice-workspace.md)
+
+**单独使用**　运行 [KeXu-Alice.exe](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.7.0/KeXu-Alice.exe)。工作台内置 AL-1S Cordis 23.1.0 和 `kexu-sis` 1.3.0，右上角「AL-1S」可查看状态。使用一个入口即可。打开新版前请先保存方案并关闭正在操作 SIS 的旧版工作台。
 
 ## 加退课周补选
 
@@ -58,7 +60,7 @@
 ## 已有预选课表
 
 1. 建议第一次点「试用示例」或将「执行到哪一步」设为「只检查购物车」，熟悉流程。
-2. 拖入 Excel、CSV、TSV、TXT、JSON、ICS、截图或 PDF。也可以直接按 Ctrl + V 粘贴。使用 [Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Plan.xlsx) 时，原有七列照常填写。H、I、J 列依次为讲课、辅导和实验老师，留空表示不限。支持导入旧版 JSON。
+2. 拖入 Excel、CSV、TSV、TXT、JSON、ICS、截图或 PDF。也可以直接按 Ctrl + V 粘贴。使用 [Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.7.0/KeXu-Plan.xlsx) 时，原有七列照常填写。H、I、J 列依次为讲课、辅导和实验老师，留空表示不限。支持导入旧版 JSON。
 3. **默认是「加入购物车并验证」，并已勾选「导入后自动开始」。** 对课号班次明确且没有警告的文件或粘贴内容，会在 6 秒倒计时结束后执行。点「停止」或按 Esc 可以取消。若只想看课表，请先关掉自动开始。截图、PDF 和有歧义的结果需先核对。
 4. 在课序打开的学校窗口完成统一认证及校方要求的验证。登录后停在搜课页时，工具会识别已登录状态并尝试回到注册购物车。外部 Chrome、Edge 或其他设备的登录状态不会自动共享到此窗口。
 5. 已有同班会跳过重复添加。若指定了老师，会先按当期目录复核。老师变更、姓名无法确认或同课不同班时，保留车内原班次并提示核对。原表同时带课程代码与班别时，按指定学期核对实际数字班号。若结果不明确，先查看 SIS，避免重复提交。停止后已经加进购物车的课程会保留。
@@ -78,14 +80,15 @@
 
 ## 在 THZH Alice 中使用
 
-[按图安装和使用课序插件 1.3.0](alice-plugin.md) · [插件版下载](https://github.com/deliciouskfc/kexu-sis/releases/tag/plugin-v1.3.0) · [上游 PR #1](https://github.com/thomasthzh/THZH-Alice-Marketplace/pull/1)
+打开「插件中心 → 已安装」，重扫并启用课序。进「详情」保存专业、入学年份、学期和时间偏好。
 
-打开「插件中心 → 已安装」，重扫并启用课序。进「详情」保存专业、入学年份、学期和时间偏好。在左侧「课序」选择方向及课程，完整复制「本学期清单」，在工作台主界面按 Ctrl+V。导入的是快速排课条件。使用真实 SIS 仍需工作台的学校窗口。
+- [独立页版 1.4.0](alice-workspace.md)　点「课序 → 快速排课」，或在「本学期清单」点「带入排课」。左上角可返回 Alice、分离窗口或重新贴回。返回后再打开工作台，可继续这一轮编辑。
+- [纯卡片版 1.3.0](alice-plugin.md)　在左侧「课序」选择方向及课程，完整复制「本学期清单」，在工作台主界面按 Ctrl + V。此版不启动本机程序。
 
-本页顶部的工作台下载为已发布的 1.6.0，内置 1.2.0 插件。独立版 1.3.0 适配 Alice 24.1，可直接配合该工作台使用。开发接入请参阅[插件接口文档](../work/alice-market/plugins/kexu-sis/README.md)。
+以上两种方式带入选课清单都只填写排课条件。使用真实 SIS 仍需在学校窗口完成认证。开发接入请参阅[插件接口文档](../work/alice-market/plugins/kexu-sis/README.md)。
 
 ## 注册和数据边界
 
 - **市场插件只提供排课、核对、加车和验证，不提交正式注册。** 验证通过不代表已选上。工作台保留原版独立的「进入选课确认页」和「验证通过后完成注册」，需要另选对应模式、指定学期和本次授权。校方验证码由本人填写，最终结果以 SIS 的「我的课程表」为准。
 - 工作台使用本机 WebView2、Windows 本机 OCR 和内置 PDF.js，不上传个人课表到 GitHub 或第三方识别服务。不需要 Alice 的管理令牌。要清除工作台的学校登录会话，请在「登录数据与隐私」中操作。
-- 安装环境需有 Edge WebView2 运行时，D 盘至少留出 256 MB。[离线源码包](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Alice-source.zip)和 [SHA-256 清单](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/SHA256SUMS.txt)供本机开发或核验。
+- 安装环境需有 Edge WebView2 运行时，D 盘至少留出 256 MB。[离线源码包](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.7.0/KeXu-Alice-source.zip)和 [SHA-256 清单](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.7.0/SHA256SUMS.txt)供本机开发或核验。

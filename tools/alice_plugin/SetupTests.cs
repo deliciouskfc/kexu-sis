@@ -22,6 +22,16 @@ internal static class SetupTests {
         var dir = Path.Combine(plugins,"kexu-sis");
         var manifest = Path.Combine(dir,"alice-plugin.json");
         var other = Path.Combine(plugins,"other.mjs");
+#if WORKSPACE
+        var appDir=Path.Combine(home,"outputs","alice-page");
+        var app=KeXuSetup.InstallPage(appDir);
+        Check(File.Exists(app) && KeXuSetup.InstallPage(appDir)==app);
+        File.WriteAllText(app,"test-other-file");
+        bool rejected=false;
+        try{KeXuSetup.InstallPage(appDir);}catch(InvalidOperationException){rejected=true;}
+        Check(rejected && File.ReadAllText(app)=="test-other-file");
+        Console.WriteLine("PASS versioned workspace deployment, identical re-install and altered binary rejection.");
+#endif
 
         Check(KeXuSetup.Install(home).Contains("已安装"));
         Check(File.Exists(manifest) && File.Exists(Path.Combine(dir,"icon.svg")));

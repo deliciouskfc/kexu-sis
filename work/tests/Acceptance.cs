@@ -60,6 +60,46 @@ internal sealed partial class School {
 #endif
 }
 internal sealed partial class MainForm {
+ System.Windows.Forms.Form qaOwner;
+ void CreateTestOwner(){
+  qaOwner=new System.Windows.Forms.Form{ShowInTaskbar=false,Opacity=0,Text="KeXu page test",
+    StartPosition=System.Windows.Forms.FormStartPosition.Manual,Width=1260,Height=900,Left=42,Top=54};
+  qaOwner.Show();
+  aliceWindow=qaOwner.Handle;
+  alicePid=System.Diagnostics.Process.GetCurrentProcess().Id;
+  FormClosed+=(s,e)=>qaOwner.Close();
+ }
+ async Task CheckAlicePage(string log){
+  await WaitFor("document.body.classList.contains('alicePage') && !document.getElementById('alicePageTools').hidden");
+  System.Drawing.Rectangle area;
+  bool ownerReady=TryArea(out area);
+  if(!docked||!ownerReady||Bounds!=area||ReadWindowOwner(Handle,OwnerIndex)!=aliceWindow)throw new Exception("Page positioning: docked="+docked+" ready="+ownerReady+" bounds="+Bounds+" area="+area+" owner="+(ReadWindowOwner(Handle,OwnerIndex)==aliceWindow));
+  File.AppendAllText(log,"Initial owner bounds OK\n");
+  await CaptureWindow("native-page");
+  qaOwner.Width=1142;qaOwner.Height=835;qaOwner.Left+=9;
+  await Task.Delay(330);
+  if(!TryArea(out area)||Bounds!=area)throw new Exception("Page did not follow resize.");
+  await Eval("document.getElementById('aliceWindow').click()");
+  await WaitFor("document.getElementById('aliceWindow').dataset.mode==='dock'");
+  if(docked||!ShowInTaskbar)throw new Exception("Independent window mode failed");
+  await Eval("document.getElementById('aliceWindow').click()");
+  await WaitFor("document.getElementById('aliceWindow').dataset.mode==='float'");
+  if(!docked||Bounds!=area||ReadWindowOwner(Handle,OwnerIndex)!=aliceWindow)throw new Exception("Re-docking failed");
+  await Eval("document.getElementById('aliceBack').click()");
+  await Task.Delay(220);
+  if(Visible||!pageHidden)throw new Exception("Page should be hidden when back");
+  File.AppendAllText(log,"Float, re-dock, resize and return OK\n");
+  await WaitFor("!document.getElementById('planner').hidden");
+  await WaitFor("document.getElementById('qpMajor').value==='金融工程' && document.getElementById('qpEarly').checked && document.getElementById('qpFriday').checked && document.getElementById('qpOther').textContent.includes('MAT1002')");
+  if(!Visible||pageHidden||school!=null||Armed)throw new Exception("Bad resume state.");
+  await CaptureWindow("native-page-planner");
+  File.AppendAllText(log,"Planner draft and settings OK\n");
+  await WaitFor("!document.getElementById('lateSpace').hidden && document.getElementById('planner').hidden");
+  if(school!=null||Armed)throw new Exception("Late Add opened SIS without explicit action");
+  await CaptureWindow("native-page-late");
+  File.AppendAllText(log,"Late Add opened without SIS\nExit 0\n");
+  Close();
+ }
  async Task<string> Eval(string script){return await ui.CoreWebView2.ExecuteScriptAsync(script);}
  async Task WaitFor(string expr,int rounds=80){
   for(int i=0;i<rounds;i++){if(await Eval("Boolean("+expr+")")=="true")return;await Task.Delay(170);}
@@ -76,6 +116,7 @@ internal sealed partial class MainForm {
   try{
    await WaitFor("document.querySelector('#connect')&&document.querySelector('#run').textContent&&typeof SisRun==='function'");
    File.AppendAllText(log,"Renderer loaded "+await Eval("JSON.stringify([innerWidth,innerHeight,document.body.scrollWidth,document.body.scrollHeight,devicePixelRatio,screen.availWidth,screen.availHeight])")+"\n");
+   if(Start.AlicePage){await CheckAlicePage(log);return;}
 #if PUBLICCHECK
    await EnsureSchool();school.Navigate(true);var actual=await school.CheckSchool();
    File.AppendAllText(log,"Public sign-in "+actual+"\n");

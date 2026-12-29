@@ -3,6 +3,9 @@
 import { createAliceKernel } from '../alice-23/src/kernel/cordis.mjs'
 import * as teachers from '../alice-market/plugins/kexu-sis/teachers.mjs'
 import * as plan from '../alice-market/plugins/kexu-sis/plan.mjs'
+import { query } from '../alice-market/plugins/kexu-sis/registry.mjs'
+import { preferences } from '../alice-market/plugins/kexu-sis/planner.mjs'
+import { codeRe } from '../alice-market/plugins/kexu-sis/schedule.mjs'
 import plugin from '../alice-market/plugins/kexu-sis/index.mjs'
 
 const kernel = createAliceKernel()
@@ -59,8 +62,20 @@ function cart(rpc, notify, opts, mode, demo) {
   }
 }
 
+function pageSettings(source) {
+  const { major, year, term } = query(source)
+  const codes = source.codes
+  if (/[<>\u0000-\u001f]/.test(major) || !Array.isArray(codes) || codes.length > 30 ||
+      new Set(codes).size !== codes.length ||
+      !codes.every(c => typeof c === 'string' && codeRe.test(c)) ||
+      codes.filter(c => /^PED1[12]\d\d[FM]?$/.test(c)).length > 1 ||
+      (source.incomplete && codes.length)) throw Error('请检查 Alice 的选课清单。')
+  return { major, year, term, codes: codes.slice(), filters: preferences(source.filters),
+    incomplete: source.incomplete === true }
+}
+
 window.AliceKeXu=Object.freeze({
-  api,teachers,plan,solve,cart,info(){
+  api,teachers,plan,solve,cart,pageSettings,info(){
     return {...api.metrics(),id:plugin.name,kernel:'AL-1S Cordis 23.1.0',state:fork.runtimeState}
   },
 })

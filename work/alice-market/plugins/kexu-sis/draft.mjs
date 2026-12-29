@@ -179,7 +179,7 @@ export function createDraft(study, defaults) {
     group.pick(item.key)
     return item.name
   }
-  function cards({ field, action, tab = false }) {
+  function cards({ field, action, tab = false, launch = null }) {
     const all = groups(),
       group = all[question],
       s = current(),
@@ -261,7 +261,8 @@ export function createDraft(study, defaults) {
       ...one(sport),
     ]
     const copyable = ready && simpleFilters(filters)
-    const separate = tab && at > 1
+    const transfer = Boolean(ready && launch)
+    const separate = tab && (at > 1 || transfer)
     const filterActions = [
       action('early', filters.early ? '允许早课' : '不要早八'),
       action('friday', filters.days.includes(4) ? '允许周五' : '周五没课'),
@@ -278,11 +279,13 @@ export function createDraft(study, defaults) {
       title: '本学期清单',
       badge: ready ? codes.length + ' 门' : '待选完',
       badgeTone: ready ? 'ok' : 'muted',
-      subtitle: copyable
-        ? '复制本卡文字，在课序工作台按 Ctrl + V 排课。'
-        : ready
-          ? '含自定义条件，请由本机适配器直接读取。'
-          : issue,
+      subtitle: transfer
+        ? '点「带入排课」，在工作台按这份清单和时间偏好排课。'
+        : copyable
+          ? '复制本卡文字，在课序工作台按 Ctrl + V 排课。'
+          : ready
+            ? '含自定义条件，请由本机适配器直接读取。'
+            : issue,
       fields: [
         ...chosen,
         field(
@@ -293,6 +296,7 @@ export function createDraft(study, defaults) {
         ),
       ],
       actions: [
+        ...(transfer ? [launch] : []),
         ...(at > 1 ? [action('prevPage', '上一组'), action('nextPage', '下一组')] : []),
         ...(!separate ? filterActions : []),
       ],
@@ -300,7 +304,7 @@ export function createDraft(study, defaults) {
     if (separate)
       result.push({
         title: '调整时间',
-        subtitle: '更改仅用于本次清单。复制到工作台时会带入这两项偏好。',
+        subtitle: launch ? '更改仅用于本次清单，排课时一起带入。' : '更改仅用于本次清单。复制到工作台时会带入这两项偏好。',
         fields: [],
         actions: filterActions,
       })
@@ -310,6 +314,7 @@ export function createDraft(study, defaults) {
     cards,
     act,
     exportDraft,
+    preferences: () => structuredClone(filters),
     setFilters(next) {
       filters = structuredClone(next)
     },

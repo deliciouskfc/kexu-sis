@@ -941,16 +941,49 @@ test('explicit unchecked form boxes override nested v1.2 Friday and early settin
   h.stop()
 })
 
-function boardFixture() {
+function boardFixture(native = false) {
   const cards = new Map()
   const board=createBoard({ui:{registerCard(c) {
     cards.set(c.id,c)
     return () => {if(cards.get(c.id)===c)cards.delete(c.id)}
-  }}},true,true)
+  }}},true,true,undefined,native)
   const config={...testInput,filters:preferences({})}
   board.configure(config)
   return {cards,board,config}
 }
+test('the desktop shortcut transfers only a complete selection and never appears in portable cards',async()=>{
+  for (const native of [false,true]) {
+    const {board,cards}=boardFixture(native)
+    const list=()=>[...cards.values()].find(c=>c.title==='本学期清单')
+    const transfer=()=>list().actions.find(a=>a.id==='send-plan')
+    await board.act('handbook',{study:async()=>selectedStudy})
+    assert.equal(transfer(),undefined)
+    assert.equal(board.workspaceInput().incomplete,true)
+    assert.deepEqual(board.workspaceInput().codes,[])
+    for(const k of ['pick0','nextItem','pick0','nextItem','pick1','friday'])await board.act(k)
+    if(native) {
+      assert.deepEqual(transfer(),{id:'send-plan',label:'带入排课',method:'POST',endpoint:prefix+'/workspace/planner'})
+      assert.match(list().subtitle,/带入排课/)
+      assert.doesNotMatch(list().subtitle,/复制/)
+    } else {
+      assert.equal(transfer(),undefined)
+      assert.match(list().subtitle,/复制本卡文字/)
+    }
+    assert.deepEqual(board.workspaceInput().codes,board.exportDraft().codes)
+    assert.deepEqual(board.workspaceInput().filters.days,[4])
+    const copy=board.workspaceInput()
+    copy.codes.length=copy.filters.days.length=0
+    assert.ok(board.workspaceInput().codes.length)
+    assert.deepEqual(board.workspaceInput().filters.days,[4])
+    for(const k of ['prevItem','prevItem'])await board.act(k)
+    assert.ok([...cards.values()].every(c=>c.actions.length<=4))
+    assert.equal(Boolean(transfer()),native)
+    await board.act('home')
+    assert.deepEqual(board.workspaceInput().codes,[])
+    board.dispose()
+    assert.throws(()=>board.workspaceInput(),/停用/)
+  }
+})
 test('time-only updates keep all choices and copyable rows. Changing cohorts discards stale choices',async()=>{
   const {board,cards,config}=boardFixture()
   await board.act('handbook',{study:async()=>selectedStudy})

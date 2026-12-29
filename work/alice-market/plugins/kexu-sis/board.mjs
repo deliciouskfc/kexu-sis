@@ -105,7 +105,7 @@ function idle(config, tab) {
   }
 }
 
-export function createBoard(ctx, haveHttp, tab = false, cancelRead = () => {}) {
+export function createBoard(ctx, haveHttp, tab = false, cancelRead = () => {}, native = false) {
   let config,
     unmount = () => {},
     pane = 'home',
@@ -213,7 +213,16 @@ export function createBoard(ctx, haveHttp, tab = false, cancelRead = () => {}) {
     if (disposed || !ctx.ui?.registerCard) return
     let card = idle(config, tab)
     const extra = []
-    if (pane === 'home' && tab && config) {
+    if (pane === 'home' && tab && config && native) {
+      card.title = '修读计划与偏好'
+      card.subtitle = '在 Alice 里预选课程，选好后点「快速排课」带入工作台。也可直接在工作台排课。'
+      extra.push({
+        title: '离线试排',
+        subtitle: '用示例班次体验按老师和时间筛选，不会连接 SIS。',
+        fields: [],
+        actions: [action('demo', '试排示例')],
+      })
+    } else if (pane === 'home' && tab && config) {
       extra.push({
         title: '选老师与加车',
         badge: '需课序工作台',
@@ -245,7 +254,10 @@ export function createBoard(ctx, haveHttp, tab = false, cancelRead = () => {}) {
         ],
       }
     } else if (pane === 'study') {
-      const [main, ...choices] = draft.cards({ field, action, tab })
+      const launch = native
+        ? { ...action('workspace/planner', '带入排课'), id: 'send-plan' }
+        : null
+      const [main, ...choices] = draft.cards({ field, action, tab, launch })
       card = {
         ...main,
         title: '课序 · ' + study.major,
@@ -405,6 +417,18 @@ export function createBoard(ctx, haveHttp, tab = false, cancelRead = () => {}) {
     return next
   }
   return {
+    workspaceInput() {
+      ensure(!disposed, '课序已停用。')
+      if (!config) return null
+      const { major, year, term } = config
+      const saved = { major, year, term, filters: structuredClone(config.filters), codes: [] }
+      if (pane === 'study' && draft) {
+        saved.filters = draft.preferences()
+        // An incomplete set of alternatives must not turn into a partial plan.
+        try { saved.codes = draft.exportDraft().codes } catch { saved.incomplete = true }
+      }
+      return saved
+    },
     invalidConfig(error) {
       resetNotice()
       notice = error.message

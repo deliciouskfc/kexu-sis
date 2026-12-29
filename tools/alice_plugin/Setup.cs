@@ -48,6 +48,41 @@ internal static class KeXuSetup {
         }
     }
 
+#if WORKSPACE
+    // Keep the native application versioned on D:. The active Alice directory
+    // contains only the plugin and its fixed launch metadata.
+    internal static string InstallPage(string baseDir) {
+        Require(String.Equals(Path.GetPathRoot(Path.GetFullPath(baseDir)), @"D:\", StringComparison.OrdinalIgnoreCase),
+            "课序工作台需要 D 盘。");
+        var drive = new DriveInfo("D");
+        Require(drive.IsReady && drive.AvailableFreeSpace >= 256L*1024*1024, "D 盘剩余空间需要至少 256 MB。");
+        var folder = @"D:\";
+        foreach (var name in Path.GetFullPath(baseDir).Substring(3).Split(new[]{'\\'},StringSplitOptions.RemoveEmptyEntries)) {
+            folder = Path.Combine(folder, name);
+            EnsureDirectory(folder);
+        }
+        folder = Path.Combine(folder,Package.PageHash.Substring(0,16));
+        EnsureDirectory(folder);
+        var target = Path.Combine(folder,"KeXu-Alice.exe");
+        if (!Exists(target)) {
+            var scratch = Path.Combine(folder,".page-" + Guid.NewGuid().ToString("N"));
+            try {
+                using(var input = Assembly.GetExecutingAssembly().GetManifestResourceStream("workspace.exe")) {
+                    Require(input != null && Hash(input) == Package.PageHash, "工作台安装包损坏。");
+                    input.Position=0;
+                    using(var output=new FileStream(scratch,FileMode.CreateNew))input.CopyTo(output);
+                }
+                using(var check=File.OpenRead(scratch))Require(Hash(check)==Package.PageHash,"工作台校验失败。");
+                File.Move(scratch,target);
+            } finally {
+                if(File.Exists(scratch))File.Delete(scratch);
+            }
+        }
+        using(var check=File.OpenRead(target))Require(Hash(check)==Package.PageHash,"该目录中的工作台版本不匹配，已保留原文件。");
+        return target;
+    }
+#endif
+
     static string ReadVersion(string dir) {
         var path = Path.Combine(dir, Manifest);
         Require(Exists(path) && new FileInfo(path).Length <= 65536,
@@ -143,12 +178,26 @@ internal static class KeXuSetup {
     }
 
     [STAThread]
-    static int Main() {
+    static int Main(string[] args) {
         Application.EnableVisualStyles();
         try {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             Require(!String.IsNullOrEmpty(home) && Path.IsPathRooted(home), "未能定位当前账户的主目录。");
             var path = Path.Combine(home,".thzh-alice","plugins",Id);
+#if WORKSPACE
+            const string location = @"D:\Codex\KeXu\outputs\alice-page";
+            var prompt = "安装课序 " + Package.Version + " · Windows 独立页版？\n\nAlice 插件\n" + path +
+                "\n\n本地工作台\n" + location + "\n\n点击课序按钮时会启动校验过的工作台。已有的手动安装版会先备份。不会自动登录 SIS 或操作选课。";
+            bool silent = args.Length == 1 && args[0] == "--install-current-user";
+            if (!silent && MessageBox.Show(prompt,Title,MessageBoxButtons.OKCancel,MessageBoxIcon.Information)
+                != DialogResult.OK) return 0;
+            InstallPage(location);
+            var status = Install(home);
+            if (!silent) MessageBox.Show(status +
+                "\n\n1. 在 Alice 的「插件中心 → 已安装」点「重扫外部插件」。首次安装还需启用课序。" +
+                "\n2. 左侧点「课序 → 打开工作台」。也可按 Ctrl + K 搜索「课序」。",
+                Title, MessageBoxButtons.OK,MessageBoxIcon.Information);
+#else
             var prompt = "为当前账户安装课序 " + Package.Version + "？\n\n安装位置\n" + path +
                 "\n\n这是 THZH Alice 的默认外部插件目录。已有手动安装的课序将先备份。" +
                 "如正在使用旧版，请先在插件中心停用它。\n\n不会更改其他插件、登录学校或自动启用。";
@@ -159,8 +208,12 @@ internal static class KeXuSetup {
                 "\n\n1. 打开 THZH Alice → 插件中心 → 已安装。\n2. 点「重扫外部插件」，启用「课序」。" +
                 "\n3. 打开「详情」保存配置，在左侧「课序」读取修读计划。",
                 Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+#endif
             return 0;
         } catch (Exception ex) {
+#if WORKSPACE
+            if (args.Length == 1 && args[0] == "--install-current-user") return 1;
+#endif
             MessageBox.Show("未能安装。\n" + ex.Message,Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return 1;
         }

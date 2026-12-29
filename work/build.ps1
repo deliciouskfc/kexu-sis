@@ -40,7 +40,7 @@ $refs+=@('/resource:build\page.html,page.html','/resource:build\sis.js,sis.js','
 foreach($lib in 'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll'){$refs+="/resource:deps\$lib,$lib"}
 $refs+='/resource:src\plan.xlsx,plan.xlsx'
 $refs+=@('/resource:deps\pdf.min.mjs,pdf.min.mjs','/resource:deps\pdf.worker.min.mjs,pdf.worker.min.mjs','/resource:deps\pdfjs-LICENSE.txt,pdfjs.license')
-$sources=@('src\Start.cs','src\MainForm.cs','src\School.cs','src\Import.cs','src\Registry.cs')
+$sources=@('src\Start.cs','src\MainForm.cs','src\AlicePage.cs','src\School.cs','src\Import.cs','src\Registry.cs')
 $name='KeXu.exe'
 if($Qa -or $PublicCheck){
  New-Item -ItemType Directory -Force -Path 'qa'|Out-Null

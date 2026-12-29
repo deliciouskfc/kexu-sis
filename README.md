@@ -2,7 +2,21 @@
 
 香港中文大学（深圳）SIS 选课助手。可从一张预选课表开始，也可以输入专业、入学年份和学期，从教务处修读计划排出一周课表。
 
-**[下载 Windows 工作台 1.6.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Alice.exe)**　·　[Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Plan.xlsx)　·　[Alice 插件 1.3.0](https://github.com/deliciouskfc/kexu-sis/releases/tag/plugin-v1.3.0)　·　[工作台下载与校验值](https://github.com/deliciouskfc/kexu-sis/releases/tag/v1.6.0)
+**[下载 Alice 独立页安装助手](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.7.0/KeXu-Alice-Page-1.4.0.exe)**　·　[图文教程](docs/alice-workspace.md)　·　[单独运行工作台 1.7.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.7.0/KeXu-Alice.exe)　·　[Excel 模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.7.0/KeXu-Plan.xlsx)　·　[全部下载与校验值](https://github.com/deliciouskfc/kexu-sis/releases/tag/v1.7.0)
+
+## 在 Alice 里打开课序
+
+已经安装独立页版时，在 **左侧「课序」→「打开工作台」** 即可进入。按 **Ctrl + K** 搜索「课序」，也能直接进快速排课或补选。工作台沿用原先的紫白色界面。
+
+![Alice 中的三个入口](docs/alice-page/launch.png)
+
+第一次安装只需下载上面的安装助手。它包含插件 1.4.0 和完整工作台 1.7.0。安装后在 THZH Alice 24.1 的「插件中心 → 已安装」点「重扫外部插件」，启用课序。学校登录、验证码和真实班次查询仍使用独立的 SIS 窗口。
+
+![在 Alice 内容区打开的课序工作台，左上方可返回 Alice 或分离为独立窗口](docs/alice-page/workspace-home.png)
+
+- 在 Alice 卡片选完课后点 **本学期清单 → 带入排课**。专业、入学年份、学期、课号和时间偏好会一起传入。已有排课草稿时可保留原来的选择。
+- 点 **返回 Alice** 暂时收起工作台，再点「打开工作台」接着编辑。需要并排查看时点 **独立窗口**，用 **贴回 Alice** 恢复。退出、重载或升级前请保存方案。
+- Windows 版用 WebView2 跟随 Alice 桌面窗口。找不到可用的 Alice 主窗口时会单独打开。无需修改 Alice 主程序。纯卡片版的安装方式见下文。
 
 ## 加退课周补选 · Late Add
 
@@ -27,13 +41,15 @@
 > [!IMPORTANT]
 > 普通导入默认开启「导入后自动开始」。班次明确且无警告的文件或粘贴内容会在 6 秒后开始加车并验证。只想预览时，请先关闭自动开始。补选模式没有倒计时。加车和验证均不代表注册成功。
 
-如果当期目录里老师变更或无法确认，课序会提示核对，保留已有班次。课程要求、开放时间、先修资格和注册结果以学校系统为准。截图使用虚构课程和姓名。
+如果当期目录里老师变更或无法确认，课序会提示核对，保留已有班次。课程要求、开放时间、先修资格和注册结果以学校系统为准。下图的教师和班次来自离线测试。
 
 ![模拟课程的老师选择与周课表](docs/teacher-plan.png)
 
 [完整操作说明](docs/usage.md) · [老师选择界面](docs/teacher-1150.png) · [测试范围与结果](docs/verification.md)
 
-## 在 THZH Alice 24.1 中使用
+## 仅使用 Alice 卡片插件 1.3.0
+
+该版本只在 Alice 内显示卡片，不启动本机程序。它与独立页版共用插件 ID，二选一安装。需要直接打开完整界面时使用上方独立页版。
 
 [安装助手](https://github.com/deliciouskfc/kexu-sis/releases/download/plugin-v1.3.0/KeXu-Alice-Plugin-1.3.0.exe) · [纯插件 ZIP](https://github.com/deliciouskfc/kexu-sis/releases/download/plugin-v1.3.0/kexu-sis-1.3.0.zip) · [图文教程](docs/alice-plugin.md) · [市场 PR #1](https://github.com/thomasthzh/THZH-Alice-Marketplace/pull/1)
 
@@ -62,6 +78,7 @@ Set-Location -LiteralPath D:\Codex\kexu-sis
 | [work/src](work/src) | Windows 宿主、交互界面、班次读取和导入 |
 | [work/alice-market/plugins/kexu-sis](work/alice-market/plugins/kexu-sis) | 课序 Cordis 插件及其离线测试 |
 | [work/desktop-alice](work/desktop-alice) | 工作台与 Cordis 的连接、构建和浏览器测试 |
+| [tools/alice_workspace](tools/alice_workspace) | 独立页入口、通信与页面回归测试 |
 | [work/tests](work/tests) | 合成 SIS 页面和本地回归用例 |
 
 这是独立的个人工具。仓库只收录应用、空白模板、公开教务资料的课程索引和模拟测试数据。请将个人课表、登录会话及导出结果保留在本机。

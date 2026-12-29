@@ -52,7 +52,14 @@ try {
   assert.equal(h.snapshot().tabs[0].id, id)
   assert.equal(h.snapshot().commands[0].tab, id)
   const routes = h.http.listRoutes()
-  assert.equal(routes.length, 32)
+  const windows = manifest.entry === './desktop.mjs'
+  assert.equal(routes.length, windows ? 35 : 32)
+  if (windows) {
+    assert.equal(h.snapshot().commands.length, 3)
+    assert.deepEqual(h.snapshot().cards[0].actions.map(x=>x.label), ['打开工作台','快速排课','补选'])
+    assert.ok(h.snapshot().commands.every(x => x.method === 'POST' && x.endpoint.startsWith('/__alice/ext/kexu-sis/workspace/')))
+    assert.equal(h.snapshot().cards[0].tab, id)
+  }
   assert.ok(routes.every(r => r.owner === id && r.auth === 'admin' && r.pathPattern.startsWith('/__alice/ext/kexu-sis/')))
   const changed = await h.loader.reloadPlugin(id, { early: true, friday: true, term: '2610' })
   assert.equal(changed.applied, 'live')
@@ -74,7 +81,7 @@ try {
   assert.ok((await h.loader.rescanExternal()).ok)
   assert.equal(h.info().desiredEnabled, false)
   assert.equal((await h.loader.startPlugin(id)).runtimeState, 'active')
-  const fields = h.snapshot().cards[0].fields
+  const fields = h.snapshot().cards.find(c => c.id === id + '.0').fields
   assert.ok(fields.some(f => f.value === '10 点后 · 周五休息'))
   assert.ok(fields.some(f => f.value.includes('2620')))
   assert.ok(h.loader.stopPlugin(id).ok)
