@@ -1,0 +1,51 @@
+# Local outputs and WebView2 state
+/outputs/
+/work/outputs/
+/work/alice-desktop-build/
+/work/cache/
+/work/KeXu/
+/work/qa/
+/work/research/
+/work/tmp/*
+!/work/tmp/armory-copy.txt
+**/browser/
+**/profile/
+**/User Data/
+**/__pycache__/
+*.py[cod]
+*.log
+*.dmp
+*.user
+.vs/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.dpapi
+*.sqlite*
+*.db
+*.har
+
+# Timetables, exports, downloads, and application builds
+*.ics
+*.csv
+*.tsv
+*.xls*
+!work/src/plan.xlsx
+*.pdf
+*.zip
+*.exe
+!work/format/node_modules/@esbuild/win32-x64/esbuild.exe
+*.json
+!work/alice-market/plugins/kexu-sis/alice-plugin.json
+!work/alice-market/plugins/kexu-sis/requirements.json
+!work/format/node_modules/esbuild/package.json
+!work/format/node_modules/@esbuild/win32-x64/package.json
+
+# The offline build uses only these two pinned esbuild packages
+/work/format/node_modules/*
+!/work/format/node_modules/@esbuild/
+!/work/format/node_modules/esbuild/
+/work/format/node_modules/@esbuild/*
+!/work/format/node_modules/@esbuild/win32-x64/

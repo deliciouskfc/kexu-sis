@@ -1,0 +1,7 @@
+#aliceCore{font-size:12px;letter-spacing:.035em;font-weight:700;color:var(--brand,#59359a);white-space:nowrap;padding:5px 7px;border-radius:7px}
+#aliceCore:hover{background:#f4effb}
+.aliceDetails{margin:0 0 16px;font-variant-numeric:tabular-nums}
+.aliceDetails div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eeeaf3}
+.aliceDetails dt{color:#6d657d}
+.aliceDetails dd{margin:0;font-weight:600;text-align:right}
+@media(max-width:540px){#aliceCore{font-size:11px;padding-inline:3px}#aliceCore+.vline{display:none}.top nav{gap:8px}.aliceDetails div{flex-wrap:wrap;gap:4px 8px}}

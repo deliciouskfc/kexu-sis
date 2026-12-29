@@ -1,0 +1,141 @@
+/* Test only. Not compiled into KeXu-SIS.exe. */
+using System;
+using System.Text;
+using System.IO;
+using System.Threading.Tasks;
+using Microsoft.Web.WebView2.Core;
+namespace KeXu {
+internal sealed partial class School {
+ async Task InstallFixtures(CoreWebView2 core){
+#if !PUBLICCHECK
+  string js=File.ReadAllText(@"work\tests\site.js");
+  var html="<!doctype html><meta charset='utf-8'><body><script>"+js+"\nwindow.fixture=fakeSchool(document,{searchLanding:true,inline:true,returnOnResults:true,teachers:{2214:'Chen Li<br>叶青',1049:'周天',3526:'金舟'}});</script></body>";
+  var portal="<!doctype html><meta charset='utf-8'><body><a href='#signout'>Sign out</a><iframe name='TargetContent' id='ptifrmtgtframe' width='900' height='680' src='"+Cart.Replace("/psp/","/psc/")+"'></iframe></body>";
+  core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+  core.WebResourceRequested+=(s,e)=>{
+   bool frame=e.Request.Uri.Contains("/psc/");
+   bool ok=frame||e.Request.Uri.Contains("/psp/");
+   var body=ok?(frame?html:portal):"";
+   e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(body)),ok?200:404,ok?"OK":"Not Found","Content-Type: text/html; charset=utf-8");
+  };
+#endif
+  await Task.Delay(1);
+ }
+ public async Task<string> CheckSchool(){
+  if(!Ready)return "not-ready";
+#if PUBLICCHECK
+  var core=web.CoreWebView2;
+  string state="pending";
+  for(int i=0;i<55;i++){
+   await Task.Delay(500);
+   if(network)return "network "+networkMessage;
+   if(blocked)return "blocked";
+   if(isLoading)continue;
+   Uri u;if(!Uri.TryCreate(core.Source,UriKind.Absolute,out u))continue;
+   var host=u.Host;
+   if(!Allowed(u))continue;
+   string source=await core.ExecuteScriptAsync("(()=>({signIn:!!document.querySelector('input[type=email],input[type=password],#userNameInput'),lang:Array.from(document.querySelectorAll('a.link_btn')).map(a=>a.pathname),title:document.title.slice(0,70),hasFrame:!!document.querySelector('iframe')}))()");
+   state=host+u.AbsolutePath+" "+source;
+   if(source.Contains("\"signIn\":true")||i>8&&host=="sts.cuhk.edu.cn"||i>14&&host=="sis.cuhk.edu.cn")return state+" attempted "+signinAttempts+" choice "+signInPage;
+  }
+  return state;
+#else
+  return await web.CoreWebView2.ExecuteScriptAsync("(()=>{const s=document.querySelector('iframe').contentWindow.fixture.state;return [s.actions.filter(v=>v==='CLASS_SRCH_WRK2_SSR_PB_CLOSE').length,s.log.length,s.validated.length,s.finalCount]})()");
+#endif
+ }
+#if !PUBLICCHECK
+ public async Task SimulatePerson(){
+  var clean=await web.CoreWebView2.ExecuteScriptAsync("(()=>{const w=document.querySelector('iframe').contentWindow;if(w.fixture.state.actions.includes('DERIVED_REGFRM1_LINK_ADD_ENRL'))return false;w.document.getElementById('DERIVED_REGFRM1_LINK_ADD_ENRL').click();return true})()");
+  if(clean!="true")throw new Exception("Unexpected automatic Enroll with inline challenge.");
+ }
+#endif
+}
+internal sealed partial class MainForm {
+ async Task<string> Eval(string script){return await ui.CoreWebView2.ExecuteScriptAsync(script);}
+ async Task WaitFor(string expr,int rounds=80){
+  for(int i=0;i<rounds;i++){if(await Eval("Boolean("+expr+")")=="true")return;await Task.Delay(170);}
+  throw new Exception("Timeout "+expr+" "+await Eval("document.body.innerText.slice(-480)"));
+ }
+ async Task CaptureWindow(string file){using(var fs=File.Create(@"work\qa\"+file+".png"))await ui.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,fs);}
+ async Task Acceptance(){
+#if PUBLICCHECK
+  string log=@"work\qa\public-status.txt";
+#else
+  string log=@"work\qa\accept-status.txt";
+#endif
+  File.WriteAllText(log,"Starting\n");
+  try{
+   await WaitFor("document.querySelector('#connect')&&document.querySelector('#run').textContent&&typeof SisRun==='function'");
+   File.AppendAllText(log,"Renderer loaded "+await Eval("JSON.stringify([innerWidth,innerHeight,document.body.scrollWidth,document.body.scrollHeight,devicePixelRatio,screen.availWidth,screen.availHeight])")+"\n");
+#if PUBLICCHECK
+   await EnsureSchool();school.Navigate(true);var actual=await school.CheckSchool();
+   File.AppendAllText(log,"Public sign-in "+actual+"\n");
+   if(!actual.Contains("signIn\":true")&&!actual.Contains("sts.cuhk.edu.cn"))ExitCode=2;
+#else
+   if(Start.CheckCart){
+    await WaitFor("document.querySelector('#stage').textContent.includes('本次仅检查')&&document.querySelector('#stop').hidden",160);
+    string initialRead=await school.CheckSchool();
+    if(Armed||initialRead!="[1,0,0,0]"||await Eval("document.querySelectorAll('.course').length!==2 || document.querySelector('#mode').value!=='validate' || document.querySelector('#run').disabled")!="false")throw new Exception("Read-only check did not leave the plan ready.");
+    File.AppendAllText(log,"Read-only startup verified "+initialRead+"\n");
+    File.AppendAllText(log,"Exit 0\n");Close();return;
+   }
+   if(!String.IsNullOrEmpty(Start.Initial)){
+    await WaitFor("document.querySelectorAll('.course').length===3 && !document.getElementById('loaded').hidden");
+    if(await Eval("document.querySelector('#stop').hidden")!="true")throw new Exception("An OCR file must not auto-start.");
+    File.AppendAllText(log,"Windows open-with file loaded, OCR review required\n");
+    await Eval("document.querySelector('#reset').click();document.querySelector('#dialogActions .primary').click()");
+   }
+   await CaptureWindow("native");
+   await Eval("document.querySelector('#sample').click();document.querySelector('#run').click()");
+   await WaitFor("document.querySelectorAll('.good.chip').length===4&&document.querySelector('#stop').hidden");
+   await CaptureWindow("native-demo");File.AppendAllText(log,"Demo OK\n");
+   await Eval("document.querySelector('#sample').click();document.querySelector('#auto').checked=false");
+   foreach(string name in new[]{"input.xlsx","teachers.xlsx","ocr.png"}){
+    if(name=="teachers.xlsx"&&!File.Exists(Path.Combine(@"work\qa",name)))continue;
+    var raw=Convert.ToBase64String(File.ReadAllBytes(@"work\qa\"+name));
+    var js="(()=>{const f=new File([Uint8Array.from(atob('"+raw+"'),c=>c.charCodeAt(0))],'"+name+"');let d=new DataTransfer();d.items.add(f);document.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true}))})()";
+    await Eval(js);await WaitFor("document.getElementById('fileName').textContent==='"+name+"'");
+    var rows=await Eval("document.querySelectorAll('.course').length");
+    File.AppendAllText(log,name+" loaded "+rows+"\n");if(rows!=(name=="ocr.png"?"3":"1"))throw new Exception(name+" issue");
+    if(name=="teachers.xlsx"){
+     var expected=await Eval("['讲课老师 Liu, Mei','辅导老师 叶青','实验老师 林知夏'].every(text=>document.querySelector('#cards').textContent.includes(text)) && document.querySelector('#stop').hidden");
+     if(expected!="true")throw new Exception("New XLSX instructor columns missing.");
+     File.AppendAllText(log,"Native Excel import preserved all three teachers\n");
+    }
+   }
+   await Eval("document.querySelector('#auto').checked=true;let d=new DataTransfer();d.items.add(new File(['学期,课程代码,讲课班,班号,辅导班,实验班,老师\\n2620,CSC1001,L01,,T02,,周天\\n2620,MAT1011H,L03,2214,,,叶青\\n2620,DDA2001,L02,,,P01,金舟'],'plan.txt'));document.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true}));");
+   await WaitFor("document.querySelector('#fileName').textContent==='plan.txt'&&!document.querySelector('#stop').hidden");
+   if(await Eval("document.querySelector('#cards').textContent.includes('叶青') && document.querySelector('#cards').textContent.includes('金舟')")!="true")throw new Exception("Instructor pins dropped during file import.");
+    File.AppendAllText(log,"Countdown and instructor pins OK\n");
+   await WaitFor("document.querySelector('#stop').hidden",320);
+   await CaptureWindow("native-complete");var list=await Eval("JSON.stringify(Array.from(document.querySelectorAll('.chip'),x=>x.textContent))");
+   File.AppendAllText(log,"Steps "+list+" "+await Eval("document.querySelector('#stage').textContent")+"\n");
+   string first=school==null?"missing":await school.CheckSchool();
+   File.AppendAllText(log,"WebView [returned,added,validated,registered] "+first+"\n");
+   if(first!="[1,3,3,0]")throw new Exception("Expected exactly one return to cart before class search and validation.");
+   if(await Eval("document.querySelectorAll('.good.chip').length")!="3")throw new Exception("WebView cart acceptance failed");
+   await Eval("document.querySelector('#auto').checked=false;let choice=document.querySelector('#mode');choice.value='register';choice.dispatchEvent(new Event('change'));");
+   if(await Eval("document.getElementById('run').disabled")!="true")throw new Exception("Registration was not held before consent.");
+   await Eval("document.querySelector('#consent').click();document.querySelector('#run').click()");
+   await WaitFor("document.querySelector('#stage').textContent.includes('点击 Enroll')",240);
+   if(await school.CheckSchool()!="[4,3,3,0]")throw new Exception("Reconfirm each instructor, leave inline verification to a person.");
+   File.AppendAllText(log,"Inline Enroll left for manual action\n");
+   await school.SimulatePerson();
+   await WaitFor("document.querySelector('#stop').hidden && Array.from(document.querySelectorAll('.chip')).length===3",380);
+   var end=await Eval("Array.from(document.querySelectorAll('.chip')).every(el=>el.textContent==='注册成功') && document.querySelector('#mode').value==='validate' && !document.querySelector('#consent').checked");
+   File.AppendAllText(log,"Authorized simulated registration and consent reset "+end+" "+await Eval("document.querySelector('#stage').textContent")+"\n");
+   if(end!="true"||Armed)throw new Exception("One-shot consent guard failed.");
+   string second=school==null?"missing":await school.CheckSchool();
+   File.AppendAllText(log,"WebView resumed [returned,added,validated,registered] "+second+"\n");
+   if(second!="[4,3,3,1]")throw new Exception("Cart resume failed or registration repeated.");
+   await Eval("document.getElementById('privacy').click();document.querySelector('#dialogActions .remove').click()");
+   await WaitFor("document.querySelector('#privacyStatus').textContent.includes('已清除')");
+   File.AppendAllText(log,"Session clear OK\n");
+#endif
+  }catch(Exception ex){
+   File.AppendAllText(log,ex.ToString()+"\n");ExitCode=1;
+  }
+  File.AppendAllText(log,"Exit "+ExitCode+"\n");Close();
+ }
+}
+}

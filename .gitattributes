@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.ico binary
+*.png binary
+*.xlsx binary
+*.exe binary
+*.dll binary
+work/format/node_modules/** linguist-vendored
+work/deps/** linguist-vendored
+work/alice-23/** linguist-vendored
+work/alice-market/plugins/kexu-sis/requirements.json linguist-generated

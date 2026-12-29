@@ -1,0 +1,139 @@
+# 课序 · 港中深 SIS 排课助手
+
+`kexu-sis` 是 AL-1S Cordis 社区插件，适用于香港中文大学（深圳）的本科生。可以在 Alice 武装舱按入学年、专业和学期整理课程，在本机对已开放的教学班试排，再交给独立 SIS 窗口核对或加入购物车。
+
+## 从武装舱开始
+
+1. 将完整的 `kexu-sis` 目录放入 Alice 的外部插件目录。默认位置为 `~/.thzh-alice/plugins/kexu-sis/`，入口文件与 `alice-plugin.json` 同级。在武装舱点击「重扫外部插件」并启用「课序」。最低版本为 Alice 23.1.0 和 Node.js 22。
+2. 打开「专业与年级」，切换学院、专业和入学年后点「采用并返回」。用「下一学期」选择目标学期。初始示例为金融工程、2026 级、2026–27 第二学期（`2620`），与登录身份无关。
+3. 点击「读取修读计划」。按「切换方向」查看各方向的推荐课和原文页码。「上一项 / 下一项」在体育、替代课及选修组之间切换，「上一组 / 下一组」翻看同一项内的其他选项。一个体育项目有多个课号时需再选班别。未选完时清单会提示缺项。
+4. 勾选「不要早八」或「周五没课」。拿到当期班次后可以切换无冲突方案。「试排示例」始终使用虚构班次和姓名，不能导出成正式方案。
+5. 在「选老师」卡片点「换课程或课型」，切到目标课程的讲课、辅导或实验班。按「上一位 / 下一位」指定老师，卡片会列出该老师的班别、时间和限制。点「不限老师」只清除当前课型的老师限制。SIS 没有公布姓名时仍可按班次排课。
+
+只指定老师时，课序会在这位老师的多个班中寻找可行的组合。时间相同、老师不同的班次也能分别比较。换老师时，如原先固定的班次由其他人授课，卡片会提示并解除该班次限制。其他课程、体育项目和时间条件保持不变。没有可行方案时会显示原因，可继续换老师或解除限制，系统不会自行换成其他老师。
+
+武装舱的外部卡片只提供文字和按钮。**安装插件即可看官网、选课和试排示例。查询本人可选的真实班次及加车，需要本机宿主提供独立的 SIS 浏览器窗口。** 用户在学校窗口完成登录、多因素认证或验证码。插件不会取得 Alice 的管理令牌、个人浏览器配置、密码或登录 Cookie。
+
+使用课序桌面工作台时，选完后可选中「本学期清单」整张卡片的文字，复制到工作台主界面按 Ctrl + V。清单包含学期、入学年、专业、课号和早课、周五偏好。工作台只加载排课条件。其他宿主可用 `sis.parseSelection(text)` 解析同一段文字。有更复杂的自定义条件时，改用 `sis.currentSelection()` 保留所有条件。插件不会自动读取剪贴板。
+
+没有浏览器适配器时，也可以把本机已有的班次数据交给 `schedule`。查询或排课不会写入购物车。加车和验证需要另行确认，插件没有提交正式注册、退课或删除购物车条目的操作。
+
+## 接入本机宿主
+
+插件提供 Cordis 服务 `kexuSis`，无运行时 npm 依赖。调用插件在 `inject.required` 中声明 `kexuSis`，再从 `ctx.kexuSis` 取服务。宿主可选提供 `ui` 和 `http`。两者都没有时仍可直接调用服务。
+
+### 直接导入预选课表
+
+```js
+const sis = ctx.kexuSis
+const plan = sis.parsePlan({ text: '学期 2620\nAAA1001 L01 T01\nBBB1002 L02' })
+const diff = sis.compareCart({
+  term: plan.term,
+  plan,
+  cart: [{ code: 'AAA1001', section: 'L01', nbr: '9001', tut: 'T01' }],
+})
+// diff.existing、diff.pending、diff.review 分别为已在购物车、待加入、需人工核对。
+```
+
+示例课号和班号均为虚构。支持纯文本、带表头的 CSV / TSV、JSON 文本或 `{term, career, items}`。每项可填 `code`、`section`、`nbr`、`tut`、`lab`、`wait`。另有三个可选字段。
+
+| 表头 | JSON 字段 | 填写要求 |
+| --- | --- | --- |
+| 讲课老师 | `teacher` | 同行需有课程代码。若同一老师有多个班，先排课或补上讲课班 |
+| 辅导老师 | `tutTeacher` | 同时填写课程代码和对应辅导班 |
+| 实验老师 | `labTeacher` | 同时填写课程代码和对应实验班 |
+
+每栏只填一位老师在 SIS 的完整显示姓名，留空表示不限。CSV 中含逗号的姓名需用双引号括起，如 `"Wang, Mei"`。工作台的 Excel 模板也支持这三列。请先展示导入结果、`duplicates` 和 `review`，供本人核对。相同课程的多个主班不能同时加入。一次上限为 40 门。
+
+### 从官网生成清单
+
+```js
+const form = { major: '金融工程', year: 2026, term: '2620' }
+const study = await sis.study(form)
+// 用 study.streams、study.sports 提供可选项，以下仅示范一次明确选择。
+const selection = { stream: '量化金融', alternatives: ['MAT1002', 'STA2001'], sport: 'PED1201' }
+const draft = sis.selectCourses(study, selection)
+```
+
+也可直接用 `await sis.quick({ ...form, selection })`。若传入 `records`，此调用会接着排课。手动选择学年或跨校区课程时使用 `selection.manual`，分组选择选修课用 `selection.electives`（每组一个数组）。`selection.extra` 可补充其他课程。若已在武装舱完成选择，调用 `sis.currentSelection()` 读取当前的 `term`、`codes`、`filters` 和来源，无需再次填写。
+
+### 仅用本机班次排课
+
+```js
+const result = sis.schedule({
+  term: '2620', present: true,
+  filters: { early: true, friday: true, pref: 'compact' },
+  locks: { AAA1001: { teacher: '叶青', tutTeacher: '吴桐' } },
+  records: [{
+    code: 'AAA1001',
+    rows: [
+      { section: 'L01', nbr: '9001', status: 'Open', meetings: [{ time: 'MoWe 10:30-11:50', teacher: '叶青' }] },
+      { section: 'L02', nbr: '9002', status: 'Open', meetings: [{ time: 'MoWe 10:30-11:50', teacher: '林知夏' }] },
+      { section: 'T01', nbr: '9004', status: 'Open', meetings: [{ time: 'Tu 14:00-14:50', teacher: '吴桐' }] },
+    ],
+    links: {
+      '9001': { tut: ['9004'], lab: [] },
+      '9002': { tut: ['9004'], lab: [] },
+    },
+  }],
+})
+```
+
+- `early` 排除 10:00 前开始的课，`late` 排除 18:00 后结束的课，`weekend` 排除周末。用 `days: [4]` 排除周五。星期从周一的 0 开始。自定义禁排时段如 `blocks: [{day: -1, start: 720, end: 810}]` 表示每天 12:00–13:30，时间均按校园当地时间计算。
+- `pref` 可取 `compact`（少空档）、`few`（少上课日）、`sleep`（晚开始）或 `balanced`（均衡）。`locks: {AAA1001: {main: 'L01', tut: 'T01'}}` 可固定班次。`period` 可填在每条 meeting 内，例如 `2027-01-11 - 2027-04-23`。
+- `locks` 可以分别指定 `teacher`、`tutTeacher`、`labTeacher`，也可以同时固定兼容的班次。未固定班次时由排课器自动搭配。上述例子会选中 L01 与 T01。将 `teacher` 改为 `林知夏` 后则会选择同一时间的 L02 与 T01。导出方案的 `items` 只保留明确指定的老师。
+- `sis.teachers(row)` 返回一个班次的授课老师姓名，`sis.byTeacher(rows)` 将班次按老师分为 `{ name, rows }`。应先筛选同一课程的同一课型。可在班次或 `meetings` 中提供 `teacher` 或 `instructor`。合教姓名用换行或分号分开，任一位均可作为条件。匹配完整姓名，忽略英文大小写、全半角和多余空格，保留英文姓名中的逗号。`Staff`、`TBA` 和「待定」不能用来指定老师。SIS 显示同名时请再指定班次。
+- 只采用已开放、有明确上课时间及关联关系的组合。带辅导或实验班的课程须提供已核对的 `links`。班号为字符串。每次最多 30 门、总计 900 个班次。默认返回至多 6 种不同的时间与老师组合，`keep` 可设为 1–10。如果 `truncated` 为真，搜索尚未穷尽。没有可行组合时查看 `errors`。
+- `present: true` 将结果展示在武装舱，供本人调条件和选择方案。用 `sis.currentPlan()` 读取当前方案。省略此参数时只返回结果，适合不希望在共享界面展示课表的宿主。
+
+### 查询 SIS、加车及验证
+
+宿主在本机创建一个独立、可见的 Playwright Page 或同接口标签页，传入空白页或 SIS 本人窗口。页面的创建和关闭由宿主管理。以下示例分为查询和确认两个阶段。
+
+```js
+const bridge = sis.browserBridge(page)
+const query = sis.createPlannerTask(bridge, onProgress)
+const catalogue = await query.execute({ ...sis.currentSelection(), present: true })
+// 查看 catalogue.plans 和 catalogue.errors。
+// incomplete 为真表示达到关联班查验上限，只保留已核实的组合。
+```
+
+```js
+// 由宿主在本人核对清单后调用。不得把此函数开放为远程动作。
+async function addConfirmed(plan, confirmed) {
+  if (confirmed !== true) return
+  const task = sis.createCartTask(bridge, onProgress)
+  return task.execute(plan.items, {
+    term: plan.term, career: plan.career, mode: 'validate', consent: confirmed,
+  })
+}
+```
+
+- `onProgress(kind, data)` 可选。绑定停止按钮到任务的 `stop()`。一个实例同时只运行一个 SIS 任务，任务只能执行一次。可传入已核对的 `parsePlan` 结果或 `sis.currentPlan()`。
+- 默认 `inspect` 只检查购物车入口，`catalog` 按当期目录核对班号，`cart` 逐门加车，`validate` 加车后仅勾选并验证本次确认的课程。后两种均须提供学期和本次的 `consent: true`。检查每一行的 `status`、`detail` 及汇总的 `ok`，验证通过不代表已注册。
+- 若课表同时给出课程代码和主班，按这两项在目标学期核对数字班号，反馈更新前后的班号。存在多种关联班时必须指明所需班次。已在车内的班次不会重复加入，冲突项会保留原样。页面发生变化、身份无法唯一确认或写入后结果不明时停止，不重试不明确的提交。停止无法撤销已发出的请求。
+- 指定老师后，加车前会按当期课程目录核对讲课、辅导和实验班的授课人。目标已在车内时先只读复核。老师变更、未公布或无法核对时保留原购物车中的课程，提示人工核对，绝不自动替换。仅做 `compareCart` 比对时，快照中缺少指定老师的记录会进入 `review`。
+- 登录后停在搜课页时，插件会寻找明确的返回购物车入口。它只在限定的学校 SIS 页面操作。碰到验证码或重新登录会等待本人在学校窗口处理，不识别验证码。
+
+## 数据来源及边界
+
+- 来源为港中深教务处[本科生手册](https://registry.cuhk.edu.cn/page/22)、[金融工程](https://registry.cuhk.edu.cn/page/62)及[体育课程](https://registry.cuhk.edu.cn/page/367)等公开页面和页面列出的 PDF。加载插件本身不会发起请求。主动查阅时仅访问该站的手册页面和指定目录的 PDF，不携带凭据，不跟随重定向，每次下载限时 12 秒。公开信息保存在实例内存中，缓存至多 32 项、最长 6 小时。
+- `requirements.json` 以官网 PDF 的完整 SHA-256 和专业页面编号对应课程代码、组合规则、方向、体育项目及原文页码，涵盖 2023–2026 级中已收录的 99 份专业文件和 2 份体育文件。未打包 PDF、个人课表或 SIS 班次。并非每个专业在每个入学年都有适用文件。
+- 文件未收录或发生改变时，不会沿用旧文件的数据。宿主可传入 `sis.study(form, {readPdf})`。异步函数 `readPdf(bytes, signal)` 返回逐页文字坐标，每页为 `[x, y, text, width, height]` 数组，原点在左上角。也可用 `sis.fromPages(form, majorPages, pePages)` 在本机解析，使用 `registry.mjs` 的 `courseFacts` 和 `curriculum.mjs` 的 `sports` 复核事实索引。
+- 修读计划是建议。方向、跨校区安排、脚注、通识要求、先修资格、已修学分和实时名额应以对应年级的官网原文、个人学业记录和 SIS 结果为准。未找到适用的体育表时会提示另行核对。
+
+## 控制面及卸载
+
+所有路由都注册在 Alice 已有的 `/__alice/ext/kexu-sis/` 下，要求宿主管理员认证。请求体限 512 KiB，响应设置 `no-store`。插件不启动监听器。
+
+| 方法 | 相对路径 | 用途 |
+| --- | --- | --- |
+| GET | `status`、`draft`、`export` | 查看计数、读取已选清单或当前正式方案 |
+| POST | `parse`、`schedule`、`compare` | 解析预选课表、按提供的班次排课、比对购物车快照 |
+| POST | `study`、`quick` | 读取官网修读计划、按本人选择生成清单或课表 |
+
+其余 POST 端点只用于声明式卡片动作。没有 HTTP 接口可以连接个人浏览器、传入脚本、查询本人 SIS 或操作购物车。进程内的浏览器适配器仅供可信宿主使用。请勿把登录凭据传给插件。停用时中止官网读取，停止后续 SIS 步骤，并回收服务、卡片、状态、命令、路由和缓存。卸载时先停用，再移除插件目录并重扫。
+
+## 离线测试
+
+在市场仓库根目录运行 `node --test plugins/kexu-sis/plugin.test.mjs`。测试使用合成课程、模拟网页状态和内存中的教务处样本，无需学校账号或外部网络。

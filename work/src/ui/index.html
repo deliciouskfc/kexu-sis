@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; frame-src 'self' about:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>课序 · 港中深 SIS 选课助手</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top"><div class="shell nav">
+ <div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#59359A"/><path d="M9 11h15v5H14v10H9z" fill="#F1EAFE"/><path d="M31 29H16v-5h10V14h5z" fill="#fff"/><path d="m15 19 4-4 6 6-4 4z" fill="#DDB4FF"/><circle cx="28.5" cy="9" r="3" fill="#FFCA78"/></svg><strong>课序</strong><span>港中深 SIS 选课助手</span></div>
+ <nav><button id="connect" class="link"><span class="dot"></span><span id="connectLabel">打开 SIS</span><i data-i="external"></i></button><span class="vline"></span><button id="help" class="link" title="使用指南"><i data-i="book"></i><span>使用指南</span></button></nav>
+</div></header>
+<main class="shell">
+ <div id="olderApp" class="qpWarning" role="status" hidden><i data-i="info"></i><span>旧版课序仍在运行。可以先排课和保存方案，关闭旧版后即可在这里加车。旧版中的课表不会被替换。</span></div>
+ <div id="intake">
+ <section class="heading">
+ <div><div class="eyebrow"><i data-i="grid"></i>COURSE PLAN</div><h1 id="title">我的预选课表</h1></div>
+ <div class="actions"><button id="sample" class="ghost"><i data-i="play"></i>试用示例</button><button id="template" class="outline"><i data-i="download"></i>Excel 模板</button><button id="quickPlan" class="button primary"><i data-i="calendar"></i>快速排课</button></div>
+ </section>
+ <div class="layout">
+ <div class="workspace">
+  <section class="card importCard" id="empty">
+   <div id="dropzone" role="button" tabindex="0" aria-label="选择或拖入预选课表">
+    <svg class="art" viewBox="0 0 240 158" fill="none" aria-hidden="true">
+     <defs>
+      <linearGradient id="paper" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fcfaff"/></linearGradient>
+      <linearGradient id="cover" x2=".85" y2="1"><stop stop-color="#8154C5"/><stop offset="1" stop-color="#5b379e"/></linearGradient>
+      <filter id="shadow" x="-60%" width="220%" height="225%" y="-30%"><feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#493571" flood-opacity=".15"/></filter>
+     </defs>
+     <g stroke="#AC92CF" stroke-linecap="round" stroke-width="2.2"><path d="m46 72-9-2m14-9-6-8m13 3-1-8"/><path d="M197 48h10m-5-5v10" stroke="#DDB16B"/></g>
+     <circle cx="51" cy="111" r="3" fill="#B1D6C7"/><circle cx="179" cy="21" r="2" fill="#9E7BD6"/>
+     <g transform="rotate(-12 112 77)"><rect x="66" y="21" width="105" height="113" rx="11" fill="#DCD0FA" stroke="#C6B0EB"/><path d="M67 41h103" stroke="#C7B3EC" stroke-width="2"/></g>
+     <g class="front" transform="rotate(7 128 80)">
+      <rect filter="url(#shadow)" x="75" y="23" width="106" height="112" rx="11" fill="url(#paper)"/>
+      <rect x="75.5" y="23.5" width="105" height="111" rx="10.5" stroke="#D7CAE9"/>
+      <path d="M75 34a11 11 0 0 1 11-11h84a11 11 0 0 1 11 11v13H75z" fill="url(#cover)"/>
+      <g stroke="#41276F" stroke-width="4" stroke-linecap="round"><path d="M96 18v12m64-12v12"/></g>
+      <path d="M86 57h84M86 75h84M86 93h84m-84 18h84m-64-54v64m22-64v64m21-64v64" stroke="#EAE5F6"/>
+      <g><rect x="88" y="60" width="16" height="28" rx="3" fill="#C7B2F3"/><rect x="109" y="78" width="16" height="12" rx="3" fill="#F3C67B"/><rect x="131" y="60" width="15" height="13" rx="3" fill="#9BD6C3"/><rect x="152" y="78" width="16" height="25" rx="3" fill="#C7B2F3"/><rect x="109" y="97" width="16" height="20" rx="3" fill="#9BD6C3"/></g>
+     </g>
+     <g class="badgeArt" filter="url(#shadow)"><circle cx="177" cy="116" r="21" fill="#633CA5" stroke="white" stroke-width="4"/><path d="M177 125v-18m-7 7 7-7 7 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </svg>
+    <h2>把课表拖到这里</h2>
+    <p>Excel、CSV、文本、日历、JSON、截图或 PDF</p>
+    <span class="button choose"><i data-i="folder"></i>选择文件</span>
+   </div>
+   <div class="quick"><button id="paste" class="link"><i data-i="paste"></i>粘贴课表 <kbd>Ctrl + V</kbd></button><span class="vline"></span><button id="new" class="link"><i data-i="plus"></i>手动添加</button></div>
+  </section>
+  <section class="card listCard" id="loaded" hidden>
+   <div class="listHead"><div><strong id="fileName"></strong><span id="count"></span></div>
+    <div class="mini"><button id="save" title="保存本地计划" aria-label="保存本地计划"><i data-i="save"></i></button><button id="replace" title="重新导入" aria-label="重新导入"><i data-i="folder"></i></button><button id="reset" title="清空本地课表" aria-label="清空本地课表"><i data-i="trash"></i></button></div></div>
+   <div id="alerts" aria-live="polite"></div>
+   <div id="cards"></div>
+   <div id="listActions"><button id="addRow" class="link"><i data-i="plus"></i>增加课程</button><button id="raw" class="link">查看原文</button><button class="link" id="export" hidden><i data-i="download"></i>导出结果</button></div>
+  </section>
+  <div id="tip" class="tip"><i data-i="bulb"></i><div><b>每行写一门课就行</b><div>例如 <code>CSC1001 L01 T02</code> 表示讲课班 L01、辅导班 T02。也可只填 SIS 数字班号。</div></div></div>
+ </div>
+ <aside class="card runPanel">
+  <h2><i data-i="settings"></i>执行设置</h2>
+  <div class="config">
+   <label class="field" for="term">目标学期</label>
+   <div class="select"><select id="term" aria-label="目标学期"><option value="">从课表或 SIS 识别</option></select><i data-i="down"></i></div>
+   <label class="field" for="career">课程层次</label>
+   <div class="select"><select id="career" aria-label="课程层次"><option value="UG">本科生 · Undergraduate</option><option value="TPG">授课型研究生 · TPG</option><option value="RPG">研究型研究生 · RPG</option><option value="UGCU">UGCU</option></select><i data-i="down"></i></div>
+   <label class="field" for="mode">执行到哪一步</label>
+   <div class="select"><select id="mode" aria-label="执行到哪一步"><option value="validate">加入购物车并验证</option><option value="cart">只加入购物车</option><option value="catalog">只核对当期班号</option><option value="inspect">只检查购物车</option><option value="prepare">进入选课确认页</option><option value="register">验证通过后完成注册</option></select><i data-i="down"></i></div>
+   <p class="subtle" id="modeNote">检查先修条件、名额和时间冲突。验证通过后仍需注册。</p>
+   <div id="autoBlock"><label class="switchLine" for="auto"><span>导入后自动开始</span><input class="switch" id="auto" type="checkbox" checked></label>
+   <p class="subtle">学期或班次有歧义时会暂停。</p></div>
+   <label class="consent" id="consentBox" hidden><input type="checkbox" id="consent"><span id="consentText"></span></label>
+  </div>
+  <div id="progress" hidden><div class="track"><span id="bar"></span></div><p id="stage" role="status"></p><button id="see" class="link"><i data-i="external"></i>查看 SIS 窗口</button></div>
+  <div class="primaryWrap"><button id="run" class="button primary" disabled><i data-i="cart"></i><span>加入购物车并验证</span></button><button id="stop" class="button stop" hidden>停止执行</button><div class="quiet" id="bottomNote"><i data-i="lock"></i><span>课表在本机处理，仅向 SIS 提交选课内容</span></div></div>
+ </aside>
+ </div>
+ </div>
+ <!--PLANNER-->
+ <footer><span>课序 1.3.0 &nbsp; / &nbsp; 个人工具，非校方应用</span><button id="privacy" class="link">登录数据与隐私</button></footer>
+</main>
+<input hidden type="file" id="file" accept=".xlsx,.csv,.tsv,.txt,.json,.ics,.png,.jpg,.jpeg,.bmp,.pdf">
+<div id="dropMask" hidden>松开以导入课表</div>
+<dialog id="dialog"><div class="dialogHead"><h2 id="dialogTitle"></h2><button id="close" class="icon" aria-label="关闭"><i data-i="close"></i></button></div><div id="dialogBody"></div><div id="dialogActions"></div></dialog>
+<div role="status" id="toast" hidden></div>
+<script>/*CODE*/</script>
+</body>
+</html>

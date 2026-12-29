@@ -1,0 +1,44 @@
+{
+  "id": "kexu-sis",
+  "version": "1.1.0",
+  "entry": "./index.mjs",
+  "displayName": "课序 · 港中深 SIS 排课助手",
+  "description": "从港中深教务处读取修读计划，挑选体育与选修，按授课老师、时间和关联班排课。支持预选课表导入、购物车比对，连接本机 SIS 浏览器后可加车并验证。",
+  "category": "workflow",
+  "author": "deliciouskfc",
+  "license": "MIT",
+  "tags": [
+    "CUHK-Shenzhen",
+    "SIS",
+    "课表",
+    "排课",
+    "购物车"
+  ],
+  "riskTier": "medium",
+  "trustLevel": "community",
+  "inject": {
+    "required": [],
+    "optional": [
+      "ui",
+      "http"
+    ]
+  },
+  "provides": [
+    "kexuSis"
+  ],
+  "capabilities": [
+    "ui:card",
+    "ui:status-pill",
+    "ui:command",
+    "http:route",
+    "service:kexuSis",
+    "network:registry.cuhk.edu.cn",
+    "sis:inspect",
+    "sis:cart",
+    "sis:validate"
+  ],
+  "engines": {
+    "alice": ">=23.1.0",
+    "node": ">=22.0.0"
+  }
+}

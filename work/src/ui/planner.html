@@ -1,0 +1,88 @@
+<section id="planner" hidden aria-labelledby="qpTitle">
+ <div class="heading qpHeadline">
+  <div><button id="qpBack" class="link"><i data-i="back"></i>我的预选课表</button>
+   <h1 id="qpTitle">快速排课</h1></div>
+  <div class="actions" id="qpSources">
+   <button id="qpHandbook" class="ghost"><i data-i="book"></i>本科生手册<i data-i="external"></i></button>
+   <button id="qpFresh" class="outline"><i data-i="refresh"></i>刷新官网</button>
+  </div>
+  <div class="actions" id="qpChange" hidden>
+   <button id="qpEdit" class="outline"><i data-i="settings"></i>调整条件</button>
+   <button id="qpApply" class="primary button"><i data-i="check"></i>采用此方案</button>
+  </div>
+ </div>
+ <div id="qpNotice" role="status" hidden><span class="spinner"></span><span id="qpStage"></span><button class="link" id="qpView" hidden>查看 SIS</button><button class="outline" id="qpCancel">停止</button></div>
+ <div id="qpFailure" role="alert" class="qpWarning" hidden></div>
+ <div id="qpBody">
+  <section id="qpSettings">
+   <div class="card qpQuery">
+    <div class="qpCombo">
+     <label for="qpMajor" class="field">本科专业</label>
+     <div class="select"><input id="qpMajor" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="qpSuggestions" autocomplete="off" maxlength="90" placeholder="输入专业名或缩写" value="金融工程"><i data-i="down"></i></div>
+     <div id="qpSuggestions" role="listbox" hidden></div>
+    </div>
+    <div><label for="qpYear" class="field">入学年份</label><div class="select"><select id="qpYear"></select><i data-i="down"></i></div></div>
+    <div><label for="qpTerm" class="field">目标学期</label><div class="select"><select id="qpTerm"></select><i data-i="down"></i></div></div>
+    <button class="button outline" id="qpLoad"><i data-i="book"></i>读取修读计划</button>
+   </div>
+   <div class="layout qpLayout">
+    <div class="workspace">
+     <section class="card qpCourses">
+      <div class="qpTop"><h2 id="qpCourseTitle">本学期课程</h2><button id="qpSource" class="link" hidden>查看原文<i data-i="external"></i></button></div>
+      <div id="qpSummary" hidden></div>
+      <div id="qpCurriculum"></div>
+      <div id="qpOther"></div>
+      <div class="qpExtra"><button class="link" id="qpAdd"><i data-i="plus"></i>补充课程</button><button class="link" id="qpImport"><i data-i="paste"></i>沿用预选课程</button></div>
+     </section>
+     <div id="qpCaveats"></div>
+    </div>
+    <aside class="card runPanel qpPrefs">
+     <h2><i data-i="settings"></i>排课偏好</h2>
+     <div class="qpChecks">
+      <label><input type="checkbox" id="qpEarly">不要早八<small>10 点前</small></label>
+      <label><input type="checkbox" id="qpFriday">周五没课</label>
+      <label><input type="checkbox" id="qpLate">不要晚课<small>18 点后</small></label>
+      <label><input type="checkbox" id="qpWeekend">周末没课</label>
+     </div>
+     <div class="qpDivider">
+      <div class="qpLine"><b>整天不排课</b><button id="qpBlock" class="link"><i data-i="plus"></i>指定时段</button></div>
+      <div id="qpFree" aria-label="选择全天不排课的星期"></div>
+      <div id="qpBlocks"></div>
+     </div>
+     <label class="field" for="qpOrder">优先展示</label>
+     <div class="select"><select id="qpOrder"><option value="compact">课间空档少</option><option value="few">上课天数少</option><option value="sleep">每天晚点开始</option><option value="balanced">每天更均衡</option></select><i data-i="down"></i></div>
+     <div class="qpDivider">
+      <div class="qpLine"><strong id="qpTotal"></strong><button id="qpResetLocks" class="link" hidden>清除限制</button></div>
+      <div id="qpPending" class="subtle"></div>
+      <button id="qpGenerate" class="button primary"><i data-i="calendar"></i>生成课表</button>
+      <button id="qpReuse" class="link" hidden>查看已生成方案</button>
+      <label class="qpReload"><input id="qpRefresh" type="checkbox">重新从 SIS 查询班次</label>
+     </div>
+     <div class="quiet"><i data-i="lock"></i>只查询班次，保留现有购物车</div>
+    </aside>
+   </div>
+  </section>
+  <section id="qpResults" hidden>
+   <div id="qpResultHead"></div>
+   <div id="qpPlans" aria-label="切换排课方案"></div>
+   <div id="qpCompare" role="status" hidden></div>
+   <div class="layout qpResultLayout">
+    <div class="workspace">
+     <section class="card qpCalendar">
+      <div class="qpTop"><h2 id="qpWeekTitle">每周课表</h2><span id="qpMetrics"></span></div>
+      <div id="qpWeek"></div>
+     </section>
+     <div id="qpFootnote" class="subtle"></div>
+    </div>
+    <section class="card qpDetails">
+     <div class="qpTop"><h2>老师与班次</h2><button class="link" id="qpUnlock" hidden>清除限制</button></div>
+     <div id="qpClasses"></div>
+     <div class="qpNext">
+      <button class="outline" id="qpMore"><i data-i="refresh"></i>查询更多搭配</button>
+      <button class="button primary" id="qpSave"><i data-i="save"></i>保存方案</button>
+     </div>
+    </section>
+   </div>
+  </section>
+ </div>
+</section>
