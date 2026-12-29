@@ -57,30 +57,55 @@ export function example(term, sport = 0) {
   ]
 }
 
-function idle(config) {
+function workbenchSteps() {
+  return [
+    field('查班次', '复制「本学期清单」，在工作台主界面按 Ctrl + V'),
+    field('选老师与加车', '生成课表 → 登录 SIS → 选老师 / 班次 → 采用此方案'),
+    field('Late Add', '工作台 → Late Add 补选 → 读取 SIS 正式课表'),
+  ]
+}
+
+function idle(config, tab) {
+  if (!config)
+    return {
+      title: '课序 · 检查配置',
+      subtitle: '在插件中心打开课序详情，填写本科专业、入学年份和四位学期代码后保存。',
+      badge: '待修改',
+      badgeTone: 'warn',
+      fields: [field('学期示例', '2610 为 2026–27 第一学期，2620 为第二学期。')],
+      actions: [],
+    }
   return {
     title: '课序 · 快速排课',
     badge: '待选课',
     badgeTone: 'muted',
-    subtitle: '试排使用虚构班次。读取官网仅访问教务处公开的本科生手册。',
+    subtitle: tab
+      ? '长期偏好在「插件中心 → 课序 → 详情」保存。此处切换只对本次排课生效。'
+      : '读取教务处公开的本科生手册。试排示例使用虚构班次。',
     fields: [
       field('专业', config.major, 'accent'),
       field('入学年份', config.year),
-      field('目标学期', termName(config.term)),
-      field('排课', '选择方向、替代课和体育项目'),
-      field('购物车', '需连接本机 SIS 窗口'),
-      field('Late Add', '工作台 → 加退课补选 → 读取正式课表'),
+      field('目标学期', termName(config.term) + ' · ' + config.term),
+      field(
+        '排课条件',
+        [
+          config.filters.early ? '10 点后' : '允许早课',
+          config.filters.days.includes(4) ? '周五休息' : '允许周五',
+        ].join(' · '),
+      ),
+      field('排课', '读取修读计划，选择方向、替代课和体育项目'),
+      ...(!tab ? workbenchSteps() : []),
     ],
     actions: [
-      action('demo', '试排示例'),
       action('handbook', '读取修读计划'),
-      action('term', '下一学期'),
       action('majors', '专业与年级'),
+      action('term', tab ? '下学期' : '下一学期'),
+      ...(!tab ? [action('demo', '试排示例')] : []),
     ],
   }
 }
 
-export function createBoard(ctx, haveHttp) {
+export function createBoard(ctx, haveHttp, tab = false, cancelRead = () => {}) {
   let config,
     unmount = () => {},
     pane = 'home',
@@ -92,7 +117,10 @@ export function createBoard(ctx, haveHttp) {
     ix = 0,
     sport = 0,
     focus = 0,
-    revision = 0
+    revision = 0,
+    notice = '',
+    loading = '',
+    disposed = false
 
   // Each page corresponds to one course component. Cycling a lecturer keeps
   // the other courses, their instructors and the time filters intact.
@@ -167,27 +195,39 @@ export function createBoard(ctx, haveHttp) {
         groups.length +
         ' 组 · ' +
         people.length +
-        ' 位老师。切换后按当前时间条件重排，同一老师的班次自动搭配。',
+        ' 位老师。' +
+        (groups.length > 1 ? '点「换组」切换课程或课型。' : '') +
+        '点「不限」取消本组老师限制。',
       badge: selected ? '已指定' : '不限老师',
       badgeTone: selected ? 'accent' : 'muted',
       fields,
       actions: [
-        ...(groups.length > 1 ? [action('teacherGroup', '换课程或课型')] : []),
+        ...(groups.length > 1 ? [action('teacherGroup', '换组')] : []),
         ...(people.length ? [action('teacherPrev', '上一位'), action('teacherNext', '下一位')] : []),
-        action('teacherAny', '不限老师'),
+        action('teacherAny', '不限'),
       ],
     }
   }
 
   function paint() {
-    if (!ctx.ui?.registerCard) return
-    let card = idle(config)
+    if (disposed || !ctx.ui?.registerCard) return
+    let card = idle(config, tab)
     const extra = []
-    if (pane === 'majors') {
+    if (pane === 'home' && tab && config) {
+      extra.push({
+        title: '选老师与加车',
+        badge: '需课序工作台',
+        badgeTone: 'muted',
+        subtitle: '以下操作在 Windows 工作台完成。也可先用虚构班次试排，熟悉老师与时间筛选。',
+        fields: workbenchSteps(),
+        actions: [action('demo', '试排示例')],
+      })
+    } else if (pane === 'majors') {
       const group = majors.filter((m) => m.school === majors[ix].school)
       card = {
         title: '课序 · ' + majors[ix].school,
-        subtitle: termName(config.term) + ' · 可切换专业和入学年。选择会保留到本次插件停用或重载。',
+        subtitle:
+          termName(config.term) + ' · 轮换学院、专业或入学年，点「采用」返回。本次选择在重载或停用时清除。',
         badge: config.year + ' 级',
         badgeTone: 'accent',
         fields: group.map((m, i) =>
@@ -198,14 +238,14 @@ export function createBoard(ctx, haveHttp) {
           ),
         ),
         actions: [
-          action('school', '下一学院'),
-          action('major', '下一专业'),
-          action('year', '切换入学年'),
-          action('home', '采用并返回'),
+          action('school', '换学院'),
+          action('major', '换专业'),
+          action('year', '换年级'),
+          action('home', '采用'),
         ],
       }
     } else if (pane === 'study') {
-      const [main, ...choices] = draft.cards({ field, action })
+      const [main, ...choices] = draft.cards({ field, action, tab })
       card = {
         ...main,
         title: '课序 · ' + study.major,
@@ -241,6 +281,17 @@ export function createBoard(ctx, haveHttp) {
       } else fields.push(field('待调整', result.errors[0], 'warn'))
       if (result.incomplete) fields.push(field('关联班', '部分关联班未核实，仅展示已核实的组合。', 'warn'))
       if (result.truncated) fields.push(field('搜索范围', '仅展示本次找到的方案', 'warn'))
+      const filterActions = [
+        action('early', filters.early ? '允许早课' : '不要早八'),
+        action('friday', filters.days.includes(4) ? '允许周五' : '周五没课'),
+      ]
+      if (tab)
+        extra.push({
+          title: '调整时间',
+          subtitle: '改动后立即重排，保留已指定的老师。',
+          fields: fields.splice(0, 1),
+          actions: filterActions,
+        })
       card = {
         title: demo ? '课序 · 示例课表' : '课序 · 我的方案',
         subtitle: demo
@@ -250,11 +301,20 @@ export function createBoard(ctx, haveHttp) {
         badgeTone: p ? 'accent' : 'warn',
         fields,
         actions: [
-          action('early', filters.early ? '允许早课' : '不要早八'),
-          action('friday', filters.days.includes(4) ? '允许周五' : '周五没课'),
+          ...(!tab ? filterActions : []),
           ...(result.plans.length > 1 ? [action('next', '下一方案')] : []),
           action('home', '返回'),
         ],
+      }
+    }
+    if (notice || loading) {
+      card.fields.unshift(
+        field(loading ? '正在读取' : '请核对', loading || notice, loading ? 'accent' : 'warn'),
+      )
+      if (loading) {
+        card.badge = '读取中'
+        card.badgeTone = 'accent'
+        card.actions = card.actions.filter((a) => a.id !== 'handbook' && a.id !== 'majors')
       }
     }
     const cards = [card, ...extra]
@@ -297,8 +357,34 @@ export function createBoard(ctx, haveHttp) {
     }
     previous()
   }
+  const resetNotice = () => {
+    if (loading && !disposed) cancelRead()
+    notice = loading = ''
+    return ++revision
+  }
+  async function loadPublic(label, read, present) {
+    const token = resetNotice()
+    loading = label
+    paint()
+    try {
+      const value = await read()
+      ensure(token === revision, '排课条件已变化，请重试。')
+      loading = ''
+      return present(value)
+    } catch (error) {
+      if (token === revision && !disposed) {
+        loading = ''
+        notice =
+          error?.name === 'Error' && /[一-鿿]/.test(error.message)
+            ? error.message.slice(0, 155)
+            : '未能读取教务处本科生手册，请检查网络后重试。'
+        paint()
+      }
+      throw error
+    }
+  }
   const home = () => {
-    revision++
+    resetNotice()
     pane = 'home'
     request = result = study = draft = undefined
     ix = sport = 0
@@ -308,7 +394,7 @@ export function createBoard(ctx, haveHttp) {
   function show(input, demo = false, incomplete = false, selectedGroup = 0) {
     const checked = prepareSchedule(input)
     const next = solvePrepared(checked)
-    revision++
+    resetNotice()
     request = checked
     focus = selectedGroup
     study = draft = undefined
@@ -319,23 +405,47 @@ export function createBoard(ctx, haveHttp) {
     return next
   }
   return {
+    invalidConfig(error) {
+      resetNotice()
+      notice = error.message
+      paint()
+    },
     configure(options) {
+      const sameTerm = config && ['major', 'year', 'term'].every((key) => config[key] === options[key])
       config = { ...options }
+      if (sameTerm && pane === 'study') {
+        resetNotice()
+        draft.setFilters(options.filters)
+        paint()
+        return
+      }
+      if (sameTerm && pane === 'demo') {
+        return show({ ...request, filters: options.filters }, true, false, focus)
+      }
       return home()
     },
     show,
     async act(name, api) {
+      ensure(!disposed, '课序已停用。')
+      ensure(config, '请先在插件中心修正配置。')
+      if (name === 'majors' || name === 'handbook') {
+        ensure(!loading, '修读计划读取中，请稍后再试。')
+        ensure(pane === 'home', '请先返回课序首页。')
+      }
       if (name === 'majors') {
-        const current = ++revision
-        const list = await api.majors()
-        ensure(current === revision, '排课条件已变化，请重试。')
-        majors = list
-        ix = Math.max(0, majors.indexOf(findMajor(majors, config.major)))
-        config.major = majors[ix].name
-        request = result = study = draft = undefined
-        pane = 'majors'
-        paint()
-        return { summary: config.major + ' · ' + config.year + ' 级' }
+        return loadPublic(
+          '本科专业目录',
+          () => api.majors(),
+          (list) => {
+            majors = list
+            ix = Math.max(0, majors.indexOf(findMajor(majors, config.major)))
+            config.major = majors[ix].name
+            request = result = study = draft = undefined
+            pane = 'majors'
+            paint()
+            return { summary: config.major + ' · ' + config.year + ' 级' }
+          },
+        )
       }
       if (['school', 'major', 'year'].includes(name)) {
         ensure(pane === 'majors' && majors.length, '请打开专业与年级卡片。')
@@ -349,7 +459,7 @@ export function createBoard(ctx, haveHttp) {
           ix = majors.indexOf(group[(group.indexOf(majors[ix]) + 1) % group.length])
         } else {
           const year = 2000 + Number(config.term.slice(0, 2))
-          config.year = config.year > year - 5 ? config.year - 1 : year
+          config.year = config.year > Math.max(2000, year - 6) ? config.year - 1 : year
         }
         revision++
         config.major = majors[ix].name
@@ -362,22 +472,27 @@ export function createBoard(ctx, haveHttp) {
           second = config.term.endsWith('20')
         const next = 2000 + n + (second ? 1 : 0) - config.year
         config.term =
-          next >= 6
+          next >= 7 || (second && n === 99)
             ? String(config.year).slice(-2) + '10'
             : String(100 + n + (second ? 1 : 0)).slice(-2) + (second ? '10' : '20')
         return home()
       }
       if (name === 'handbook') {
-        const current = ++revision
-        const loaded = await api.study({ ...config })
-        ensure(current === revision, '排课条件已变化，请重试。')
-        pane = 'study'
-        request = result = undefined
-        study = loaded
-        draft = createDraft(study, config.filters)
-        ix = sport = 0
-        paint()
-        return { summary: study.summary }
+        const label = config.major + ' · ' + termName(config.term)
+        return loadPublic(
+          label,
+          () => api.study({ ...config }),
+          (loaded) => {
+            const next = createDraft(loaded, config.filters)
+            pane = 'study'
+            request = result = undefined
+            study = loaded
+            draft = next
+            ix = sport = 0
+            paint()
+            return { summary: study.summary }
+          },
+        )
       }
       if (name === 'demo') {
         sport = 0
@@ -456,7 +571,8 @@ export function createBoard(ctx, haveHttp) {
       return structuredClone({ term, career, items })
     },
     dispose() {
-      revision++
+      disposed = true
+      resetNotice()
       request = result = study = draft = undefined
       unmount()
     },

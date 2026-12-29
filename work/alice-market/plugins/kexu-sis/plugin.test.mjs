@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { CartTask } from './cart.mjs'
 import assert from 'node:assert/strict'
 import { createPlugin } from './index.mjs'
-import { example, prefix } from './board.mjs'
+import { createBoard, example, prefix } from './board.mjs'
+import manifest from './alice-plugin.json' with { type: 'json' }
 import { createDraft, parseSelection } from './draft.mjs'
 import { createRegistry, handbook, published, query } from './registry.mjs'
 import { selectCourses, planSelection } from './choices.mjs'
@@ -42,10 +43,12 @@ const selectedStudy = {
   ],
 }
 
-function host(withUi = false) {
+function host(withUi = false, config = {}) {
   const effects = [],
     routes = new Map(),
-    cards = new Map()
+    cards = new Map(),
+    tabs = new Map(),
+    commands = new Map()
   const ctx = {
     effect(fn) {
       effects.push(fn())
@@ -70,6 +73,14 @@ function host(withUi = false) {
       },
     }
     ctx.ui = {
+      registerTab(tab) {
+        tabs.set(tab.id, tab)
+        return () => tabs.delete(tab.id)
+      },
+      registerCommand(command) {
+        commands.set(command.id, command)
+        return () => commands.delete(command.id)
+      },
       registerCard(c) {
         assert.ok(c.actions.length <= 4 && c.fields.length <= 16)
         cards.set(c.id, c)
@@ -80,7 +91,7 @@ function host(withUi = false) {
     }
   }
   const plugin = createPlugin()
-  plugin.apply(ctx)
+  plugin.apply(ctx, config)
   const run = async (name, body = {}, method = 'POST') => {
     const handler = routes.get(method + ' ' + prefix + '/' + name)
     assert(handler)
@@ -91,6 +102,8 @@ function host(withUi = false) {
     plugin,
     ctx,
     cards,
+    tabs,
+    commands,
     routes,
     run,
     stop() {
@@ -265,7 +278,7 @@ test('Cordis mounts with admin-only endpoints, no write route, clean reload and 
   assert.equal((await h.run('status', {}, 'GET')).ok, true)
   assert(![...h.routes.keys()].some((k) => /\/(cart|validate|enroll|register)$/.test(k)))
   assert.equal((await h.run('demo')).ok, true)
-  assert.equal(h.cards.size, 3)
+  assert.equal(h.cards.size, 4)
   assert.equal((await h.run('export', {}, 'GET')).ok, false)
   assert.equal((await h.run('draft', {}, 'GET')).ok, false)
   assert.equal((await h.run('schedule', { term, records: records(), present: true })).ok, true)
@@ -275,7 +288,7 @@ test('Cordis mounts with admin-only endpoints, no write route, clean reload and 
   assert.equal((await h.run('parse', '{')).ok, false)
   assert.equal((await h.run('parse', { text: 'x'.repeat(530000) })).ok, false)
   h.plugin.onConfigUpdate({ term, year: 2026, major: '测试专业' })
-  assert.equal(h.cards.size, 1)
+  assert.equal(h.cards.size, 2)
   h.stop()
   assert.equal(h.ctx.kexuSis, undefined)
   assert.equal(h.routes.size + h.cards.size, 0)
@@ -623,7 +636,7 @@ test('Armory instructor card keeps other constraints, recovers from no solution,
   assert.equal(h.api.currentPlan().items[0].teacher, '叶青')
   assert(!JSON.stringify(h.api.metrics()).includes('叶青'))
   await action('home')
-  assert.equal(h.cards.size, 1)
+  assert.equal(h.cards.size, 2)
   assert.equal((await h.run('teacherNext')).ok, false)
   h.stop()
 })
@@ -870,4 +883,122 @@ test('Late Add expands a recognized display filter once and re-reads both stable
   assert.equal(actions,1)
   assert.equal(reads,2)
   h.stop()
+})
+
+test('SDK v1 publishes a tab, command, icon and five form fields with matching defaults', async () => {
+  const h = host(true)
+  assert.equal(manifest.version, h.plugin.version)
+  assert.equal(manifest.apiVersion, 1)
+  assert.equal(manifest.icon, 'icon.svg')
+  assert.ok(manifest.capabilities.includes('ui:tab'))
+  assert.equal(h.tabs.get(manifest.id).label, '课序')
+  assert.equal(h.commands.get('kexu-sis.open').tab, manifest.id)
+  const schema = manifest.configSchema
+  assert.equal(schema.v, 1)
+  const form = Object.fromEntries(schema.fields.map((f) => [f.key, f.default]))
+  assert.deepEqual(form, { major: '金融工程', year: 2026, term, early: false, friday: false })
+  const home = () => h.cards.get('kexu-sis.0')
+  h.plugin.onConfigUpdate({ ...form, major: 'FE', term: '2610', early: true, friday: true })
+  assert.ok(home().fields.some((f) => f.value.endsWith('第一学期 · 2610')))
+  assert.ok(home().fields.some((f) => f.value === '10 点后 · 周五休息'))
+  assert.equal((await h.run('demo')).ok,true)
+  assert.ok(home().fields.some((f) => f.label === '周五' && f.value === '无课'))
+  for (const c of h.cards.values()) {
+    assert.ok(c.actions.every((a) => a.method === 'POST' && a.endpoint.startsWith(prefix + '/')))
+  }
+  h.stop()
+  assert.equal(h.tabs.size + h.commands.size + h.cards.size + h.routes.size, 0)
+})
+
+test('a disabled plugin can recover from invalid saved settings without loading the wrong term', async () => {
+  const h = host(true, {year:2027, term})
+  const first = () => h.cards.get('kexu-sis.0')
+  assert.equal(first().badge,'待修改')
+  assert.deepEqual(first().actions,[])
+  assert.equal((await h.run('handbook')).ok,false)
+  h.plugin.onConfigUpdate({year:2026, term})
+  assert.equal(first().badge,'待选课')
+  for (const invalid of [{ major: ' ' },{ major:'<invalid>' },{term:'2650'},{year:2027},{friday:1},{early:'true'}]) {
+    assert.throws(() => h.plugin.onConfigUpdate(invalid))
+    assert.ok(first().fields.some((f)=>f.label==='请核对'))
+    assert.ok(first().fields.some((f)=>f.value.includes('2620')))
+  }
+  h.plugin.onConfigUpdate({term:'2610'})
+  assert.ok(first().fields.every((f)=>f.label!=='请核对'))
+  h.stop()
+})
+
+test('explicit unchecked form boxes override nested v1.2 Friday and early settings', async () => {
+  const filters = {early:true, friday:true, days:[0,4]}
+  const h = host(true, {filters})
+  const cond = () => h.cards.get('kexu-sis.0').fields.find((f)=>f.label==='排课条件').value
+  assert.equal(cond(),'10 点后 · 周五休息')
+  h.plugin.onConfigUpdate({filters, early:false, friday:false})
+  assert.equal(cond(),'允许早课 · 允许周五')
+  await h.run('demo')
+  assert.equal(h.cards.get('kexu-sis.0').fields.find((f)=>f.label==='周一').value,'无课')
+  assert.deepEqual(filters.days,[0,4])
+  h.stop()
+})
+
+function boardFixture() {
+  const cards = new Map()
+  const board=createBoard({ui:{registerCard(c) {
+    cards.set(c.id,c)
+    return () => {if(cards.get(c.id)===c)cards.delete(c.id)}
+  }}},true,true)
+  const config={...testInput,filters:preferences({})}
+  board.configure(config)
+  return {cards,board,config}
+}
+test('time-only updates keep all choices and copyable rows. Changing cohorts discards stale choices',async()=>{
+  const {board,cards,config}=boardFixture()
+  await board.act('handbook',{study:async()=>selectedStudy})
+  for(const k of ['pick0','nextItem','pick0','nextItem','pick1'])await board.act(k)
+  const before=board.exportDraft()
+  board.configure({...config,filters:preferences({friday:true,early:true})})
+  const card=cards.get('kexu-sis.2')
+  const text=card.fields.map(f=>f.label+f.value).join('')
+  const parsed=parseSelection(text)
+  assert.deepEqual(parsed.codes,before.codes)
+  assert.deepEqual(parsed.filters.days,[4])
+  assert.equal(parsed.filters.early,true)
+  board.configure({...config,year:2025})
+  assert.equal(cards.size,2)
+  assert.throws(()=>board.exportDraft(),/请先/)
+  board.dispose()
+})
+
+test('older handbook responses cannot overwrite later settings or re-mount after disposal',async()=>{
+  const {board,cards,config}=boardFixture()
+  let resolve
+  const delayed={study:()=>new Promise((ok)=>{resolve=ok})}
+  const p=board.act('handbook',delayed)
+  assert.equal(cards.get('kexu-sis.0').badge,'读取中')
+  await assert.rejects(board.act('majors',{}),/稍后/)
+  await board.act('term')
+  resolve(selectedStudy)
+  await assert.rejects(p,/已变化/)
+  assert.ok(cards.get('kexu-sis.0').fields.some(f=>f.value.includes('2710')))
+  board.configure(config)
+  await assert.rejects(board.act('majors',{majors:async()=>{throw TypeError('untrusted detail')}}))
+  assert.ok(cards.get('kexu-sis.0').fields.some(f=>f.value.includes('未能读取')))
+  assert.ok(!JSON.stringify([...cards.values()]).includes('untrusted detail'))
+  const q=board.act('handbook',delayed)
+  board.dispose()
+  resolve(selectedStudy)
+  await assert.rejects(q,/已变化/)
+  assert.equal(cards.size,0)
+})
+
+test('a replacement read can start immediately after an in-flight read is cancelled',async()=>{
+  const {board,cards,config}=boardFixture()
+  let resolve
+  const first=board.act('handbook',{study:()=>new Promise((ok)=>{resolve=ok})})
+  board.configure({...config,major:'新专业'})
+  await board.act('handbook',{study:async()=>({...selectedStudy,major:'新专业'})})
+  resolve(selectedStudy)
+  await assert.rejects(first,/已变化/)
+  assert.equal(cards.get('kexu-sis.0').title,'课序 · 新专业')
+  board.dispose()
 })

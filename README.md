@@ -2,7 +2,7 @@
 
 香港中文大学（深圳）SIS 选课助手。可从一张预选课表开始，也可以输入专业、入学年份和学期，从教务处修读计划排出一周课表。
 
-**[下载 Windows 工作台 1.6.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Alice.exe)**　·　[Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Plan.xlsx)　·　[Alice 插件 1.2.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/kexu-sis-1.2.0.zip)　·　[全部下载与校验值](https://github.com/deliciouskfc/kexu-sis/releases/tag/v1.6.0)
+**[下载 Windows 工作台 1.6.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Alice.exe)**　·　[Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Plan.xlsx)　·　[Alice 插件 1.3.0](https://github.com/deliciouskfc/kexu-sis/releases/tag/plugin-v1.3.0)　·　[工作台下载与校验值](https://github.com/deliciouskfc/kexu-sis/releases/tag/v1.6.0)
 
 ## 加退课周补选 · Late Add
 
@@ -33,13 +33,17 @@
 
 [完整操作说明](docs/usage.md) · [老师选择界面](docs/teacher-1150.png) · [测试范围与结果](docs/verification.md)
 
-## 在 THZH Alice 中使用
+## 在 THZH Alice 24.1 中使用
 
-解压插件包，将完整的 `kexu-sis` 文件夹放进 Alice 的外部插件目录。在武装舱点「重扫外部插件」并启用「课序」。支持 Alice 23.1.0 及以上、Node.js 22 及以上。
+[安装助手](https://github.com/deliciouskfc/kexu-sis/releases/download/plugin-v1.3.0/KeXu-Alice-Plugin-1.3.0.exe) · [纯插件 ZIP](https://github.com/deliciouskfc/kexu-sis/releases/download/plugin-v1.3.0/kexu-sis-1.3.0.zip) · [图文教程](docs/alice-plugin.md) · [市场 PR #1](https://github.com/thomasthzh/THZH-Alice-Marketplace/pull/1)
 
-武装舱可读取修读计划并试排示例。将「本学期清单」复制到工作台，可带入课号和时间偏好。真实 SIS 查询和加车需要工作台或可信宿主提供的独立学校窗口。插件没有正式注册和退课操作。
+1. 安装插件 1.3.0 后，在「插件中心 → 已安装」点「重扫外部插件」，启用课序。旧版 1.2.0 缺少 Alice 24.1 要求的图标。
+2. 点「详情」保存专业、入学年份、学期和偏好。从左侧「课序」进入，点「读取修读计划」选方向、体育项目和替代课。
+3. 复制完整的「本学期清单」，在 Windows 工作台按 Ctrl+V 进入快速排课。查真实班次、选老师、加车和补选均在工作台完成。
 
-[插件接口与示例](work/alice-market/plugins/kexu-sis/README.md) · [武装舱预览](docs/armory-teacher.png) · [Marketplace PR #1](https://github.com/thomasthzh/THZH-Alice-Marketplace/pull/1)
+![Alice 24.1 中的课序首页](docs/alice-241/home-card.png)
+
+[插件接口与示例](work/alice-market/plugins/kexu-sis/README.md) · [插件验收记录](docs/alice-plugin-tests.md)
 
 ## 开发与验证
 

@@ -78,15 +78,11 @@
 
 ## 在 THZH Alice 中使用
 
-[上游 PR #1](https://github.com/thomasthzh/THZH-Alice-Marketplace/pull/1)。可使用 [插件目录](../work/alice-market/plugins/kexu-sis) 和 [插件压缩包](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/kexu-sis-1.2.0.zip)，两者任选其一即可。
+[按图安装和使用课序插件 1.3.0](alice-plugin.md) · [插件版下载](https://github.com/deliciouskfc/kexu-sis/releases/tag/plugin-v1.3.0) · [上游 PR #1](https://github.com/thomasthzh/THZH-Alice-Marketplace/pull/1)
 
-1. 需要让已安装的 Alice 显示原生卡片时，把完整的 `kexu-sis` 文件夹放进武装舱显示的外部插件目录，默认是 `~/.thzh-alice/plugins/`。文件夹里直接就是 `alice-plugin.json` 和 `index.mjs`。已有旧版插件时，先在武装舱停用，保留一份旧版备份，再用新版完整目录替换。
-2. 在武装舱点「重扫外部插件」并启用「课序」。在「专业与年级」和「下一学期」选择条件，点「读取修读计划」。用「上一项 / 下一项」切换体育、替代课和选修组。用「上一组 / 下一组」翻页。若体育项目有多个课号，需再选班别。
-3. 清单显示课程数量后，选中「本学期清单」整张卡片的文字，复制并在工作台主界面按 Ctrl + V。学期、入学年、专业、课号、早课和周五偏好会一起带入。此操作只填充排课页。之后点「生成课表」。也可直接从工作台完成全部步骤。
-4. 点「试排示例」可离线体验「选老师」卡片。用「换课程或课型」定位，按「上一位 / 下一位」更换老师，按「不限老师」取消指定。示例课程与姓名均为虚构。「本学期清单」只传递课程和时间偏好，要在工作台读取实际班次后选老师。
-5. 若使用自行接入的浏览器宿主，详见 [插件接口文档](../work/alice-market/plugins/kexu-sis/README.md)。安装市场插件本身不会自动接管浏览器或取得个人登录信息。
+打开「插件中心 → 已安装」，重扫并启用课序。进「详情」保存专业、入学年份、学期和时间偏好。在左侧「课序」选择方向及课程，完整复制「本学期清单」，在工作台主界面按 Ctrl+V。导入的是快速排课条件。使用真实 SIS 仍需工作台的学校窗口。
 
-![Alice 武装舱的老师选择示例](./armory-teacher.png)
+本页顶部的工作台下载为已发布的 1.6.0，内置 1.2.0 插件。独立版 1.3.0 适配 Alice 24.1，可直接配合该工作台使用。开发接入请参阅[插件接口文档](../work/alice-market/plugins/kexu-sis/README.md)。
 
 ## 注册和数据边界
 

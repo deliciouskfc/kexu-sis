@@ -12,19 +12,34 @@ import { compareLateAdd, parseRoster, rosterSnapshot, selectedLateAdd } from './
 import { rosterTask, lateAddTask } from './late-task.mjs'
 import facts from './requirements.json' with { type: 'json' }
 
-const version = '1.2.0'
+const version = '1.3.0'
 const defaults = { major: '金融工程', year: 2026, term: '2620', filters: {} }
 
 function settings(input) {
   const config = { ...defaults, ...input }
   const { major, year, term } = query(config)
-  return { major, year, term, filters: preferences(config.filters) }
+  ensure(!/[<>\u0000-\u001f]/.test(major), '请填本科专业的名称或缩写。')
+  // Earlier installations persisted nested filters. An explicit false in the
+  // v1 form must also release a Friday stored as day 4. Keep all other days.
+  const filters = preferences(config.filters)
+  if (config.early !== undefined) filters.early = config.early
+  if (config.friday !== undefined) {
+    filters.days = filters.days.filter((d) => d !== 4)
+    filters.friday = config.friday
+  }
+  return { major, year, term, filters: preferences(filters) }
 }
 
 function mount(ctx, config) {
   const online = typeof ctx.http?.route === 'function'
-  const board = createBoard(ctx, online)
-  const registry = createRegistry(facts)
+  // Pre-24.1 hosts exposed the raw registry but had no dynamic navigation.
+  const tab = typeof ctx.ui?.registerTab === 'function' && (!ctx.ui.getManifest || !!ctx.ui.scopeForPlugin)
+  let registry = createRegistry(facts)
+  const board = createBoard(ctx, online, tab, () => {
+    // A superseded handbook download must not block the next request.
+    registry.dispose()
+    registry = createRegistry(facts)
+  })
   const counts = { parsed: 0, studied: 0, scheduled: 0, compared: 0 }
   let disposed = false,
     active = null
@@ -99,15 +114,24 @@ function mount(ctx, config) {
     })
   }
 
-  const managed = (factory) => (bridge, notify = () => {}, timing = {}) => {
-    live()
-    ensure(typeof bridge === 'function' && typeof notify === 'function', '请连接独立 SIS 窗口。')
-    const task = factory(bridge, notify, timing)
-    return exclusive(task, (...args) => task.execute(...structuredClone(args)))
-  }
+  const managed =
+    (factory) =>
+    (bridge, notify = () => {}, timing = {}) => {
+      live()
+      ensure(typeof bridge === 'function' && typeof notify === 'function', '请连接独立 SIS 窗口。')
+      const task = factory(bridge, notify, timing)
+      return exclusive(task, (...args) => task.execute(...structuredClone(args)))
+    }
   const configure = (next) => {
     live()
-    board.configure(settings(next))
+    let checked
+    try {
+      checked = settings(next)
+    } catch (error) {
+      board.invalidConfig(error)
+      throw error
+    }
+    board.configure(checked)
   }
   const api = Object.freeze({
     version,
@@ -154,9 +178,18 @@ function mount(ctx, config) {
       return result
     },
     compareLateAdd: use('compared', compareLateAdd),
-    parseRoster: (input) => { live(); return parseRoster(input) },
-    rosterSnapshot: (input) => { live(); return rosterSnapshot(input) },
-    selectedLateAdd: (result, codes) => { live(); return selectedLateAdd(result, codes) },
+    parseRoster: (input) => {
+      live()
+      return parseRoster(input)
+    },
+    rosterSnapshot: (input) => {
+      live()
+      return rosterSnapshot(input)
+    },
+    selectedLateAdd: (result, codes) => {
+      live()
+      return selectedLateAdd(result, codes)
+    },
     createRosterTask: managed(rosterTask),
     createLateAddTask: managed(lateAddTask),
     createCartTask,
@@ -178,6 +211,18 @@ function mount(ctx, config) {
     board.dispose()
   })
   ctx.effect(() => ctx.provide('kexuSis', api))
+  if (tab)
+    ctx.effect(() =>
+      ctx.ui.registerTab({
+        id,
+        owner: id,
+        label: '课序',
+        shortLabel: '课序',
+        title: '课序',
+        subtitle: '港中深 SIS · 按修读计划选课',
+        order: 94,
+      }),
+    )
   if (ctx.ui?.registerStatusPill)
     ctx.effect(() =>
       ctx.ui.registerStatusPill({
@@ -196,12 +241,20 @@ function mount(ctx, config) {
         owner: id,
         title: '课序 · 快速排课',
         subtitle: '查看修读计划与排课示例',
-        tab: 'armory',
+        tab: tab ? id : 'armory',
         action: 'refresh',
       }),
     )
   if (online) registerRoutes(ctx, api, board)
-  configure(config)
+  // Alice can save a configuration while the external module is stopped.
+  // Keep the correction form reachable even for a bad year/term combination.
+  let initial
+  try {
+    initial = settings(config)
+  } catch (error) {
+    board.invalidConfig(error)
+  }
+  if (initial) board.configure(initial)
   return { configure, metrics: api.metrics }
 }
 
@@ -213,7 +266,8 @@ export function createPlugin() {
     displayName: '课序 · 港中深 SIS 排课助手',
     category: 'external',
     version,
-    description: '按港中深修读计划、授课老师和时间偏好排课，比对正式课表，在加退课周补加缺课并验证。',
+    description:
+      '按港中深本科修读计划选择方向、替代课和体育项目。把清单复制到课序工作台，再查真实班次、选老师、加车或补选。',
     inject: { required: [], optional: ['ui', 'http'] },
     provides: ['kexuSis'],
     defaultConfig: { ...defaults, filters: {} },

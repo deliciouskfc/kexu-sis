@@ -56,7 +56,7 @@ export function createDraft(study, defaults) {
   let stream = 0,
     question = 0,
     page = 0
-  const filters = structuredClone(defaults)
+  let filters = structuredClone(defaults)
   const choices = study.streams.map((s) => ({
     alternatives: s.manual ? [] : s.alternatives.map(() => undefined),
     electives: s.manual ? [] : s.pools.map(() => []),
@@ -179,7 +179,7 @@ export function createDraft(study, defaults) {
     group.pick(item.key)
     return item.name
   }
-  function cards({ field, action }) {
+  function cards({ field, action, tab = false }) {
     const all = groups(),
       group = all[question],
       s = current(),
@@ -212,26 +212,34 @@ export function createDraft(study, defaults) {
       badge: '方向 ' + (stream + 1) + ' / ' + study.streams.length,
       badgeTone: 'accent',
       actions: [
-        ...(study.streams.length > 1 ? [action('next', '切换方向')] : []),
+        ...(study.streams.length > 1 ? [action('next', '换方向')] : []),
         ...(count > 1 ? [action('prevItem', '上一项'), action('nextItem', '下一项')] : []),
         action('home', '返回'),
       ],
     })
     if (group) {
       const options = group.options.slice(page * size, (page + 1) * size)
+      // The 24.1 console has a non-wrapping action row. For long sets of
+      // course numbers use numbered buttons, keeping the full labels above.
+      const width = options.reduce(
+        (sum, { name }) =>
+          sum + 32 + Array.from(name).reduce((w, c) => w + (c.charCodeAt(0) > 127 ? 11 : 7), 0),
+        0,
+      )
+      const numbered = tab && width > 252
       result.push({
         title: group.name + ' · ' + (question + 1) + ' / ' + count,
         badge: at > 1 ? '第 ' + (page + 1) + ' / ' + at + ' 组' : group.values.length ? '已选择' : '待选择',
         badgeTone: group.values.length ? 'ok' : 'accent',
-        subtitle: group.subtitle,
-        fields: options.map(({ key, name, info }) =>
+        subtitle: group.subtitle + (at > 1 ? ' · 在清单下方翻组。' : ''),
+        fields: options.map(({ key, name, info }, i) =>
           field(
-            (group.values.includes(key) ? '✓ ' : '') + name,
+            (numbered ? i + 1 + ' · ' : '') + (group.values.includes(key) ? '✓ ' : '') + name,
             info,
             group.values.includes(key) ? 'accent' : 'muted',
           ),
         ),
-        actions: options.map(({ name }, i) => action('pick' + i, name)),
+        actions: options.map(({ name }, i) => action('pick' + i, numbered ? '选 ' + (i + 1) : name)),
       })
     }
     let ready, issue
@@ -241,7 +249,7 @@ export function createDraft(study, defaults) {
       const missing = all.find((g) => g.values.length === 0)
       issue =
         missing && missing.options.length && /请选择|须选择|请从第|请为每个|数量不符/.test(error.message)
-          ? '还需选择' + missing.name + '，可用「下一项」切换。'
+          ? '还需选择' + missing.name + (missing === group ? '，请在上方选择。' : '，可用「下一项」切换。')
           : error.message
     }
     const c = selected()
@@ -253,6 +261,11 @@ export function createDraft(study, defaults) {
       ...one(sport),
     ]
     const copyable = ready && simpleFilters(filters)
+    const separate = tab && at > 1
+    const filterActions = [
+      action('early', filters.early ? '允许早课' : '不要早八'),
+      action('friday', filters.days.includes(4) ? '允许周五' : '周五没课'),
+    ]
     const chosen = copyable
       ? [
           field('课序清单', study.term + ' · ' + study.year + ' 级 · ' + codes.length + ' 门', 'accent'),
@@ -281,11 +294,24 @@ export function createDraft(study, defaults) {
       ],
       actions: [
         ...(at > 1 ? [action('prevPage', '上一组'), action('nextPage', '下一组')] : []),
-        action('early', filters.early ? '允许早课' : '不要早八'),
-        action('friday', filters.days.includes(4) ? '允许周五' : '周五没课'),
+        ...(!separate ? filterActions : []),
       ],
     })
+    if (separate)
+      result.push({
+        title: '调整时间',
+        subtitle: '更改仅用于本次清单。复制到工作台时会带入这两项偏好。',
+        fields: [],
+        actions: filterActions,
+      })
     return result
   }
-  return { cards, act, exportDraft }
+  return {
+    cards,
+    act,
+    exportDraft,
+    setFilters(next) {
+      filters = structuredClone(next)
+    },
+  }
 }
