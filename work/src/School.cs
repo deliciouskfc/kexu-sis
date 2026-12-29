@@ -14,6 +14,8 @@ internal sealed partial class School : Form {
  const string Login="https://sis.cuhk.edu.cn/sso/login_en.html";
  const string Cart="https://sis.cuhk.edu.cn/psp/csprd/EMPLOYEE/HRMS/c/SA_LEARNER_SERVICES_2.SSR_SSENRL_CART.GBL?Page=SSR_SSENRL_CART&Action=A";
  const string Sis="sis.cuhk.edu.cn";
+ const string Schedule="https://sis.cuhk.edu.cn/psp/csprd/EMPLOYEE/HRMS/c/SA_LEARNER_SERVICES.SSR_SSENRL_LIST.GBL";
+ readonly string listReader="("+Start.Resource("list.js")+")";
  readonly WebView2 web=new WebView2();
  readonly Label info=new Label(),site=new Label();
  readonly Button stop=new Button(),again=new Button(),back=new Button();
@@ -128,6 +130,17 @@ internal sealed partial class School : Form {
   isLoading=true;network=false;
   web.CoreWebView2.Navigate(Cart);
  }
+ public void ReadList(bool existing,bool current){
+  if(!Ready||!app.IsRoster)return;
+  Uri u;
+  if(existing&&!network&&!blocked&&Uri.TryCreate(web.CoreWebView2.Source,UriKind.Absolute,out u)&&Allowed(u)){
+   if(signInPage||u.Host!=Sis||u.AbsolutePath.StartsWith("/sso/",StringComparison.OrdinalIgnoreCase)||u.Query.IndexOf("cmd=login",StringComparison.OrdinalIgnoreCase)>=0)return;
+   if(current&&(u.AbsolutePath.IndexOf("SSR_SSENRL_LIST.GBL",StringComparison.OrdinalIgnoreCase)>=0||
+     u.AbsolutePath.IndexOf("/EMPLOYEE/HRMS/h/",StringComparison.OrdinalIgnoreCase)>=0))return;
+  }
+  signinAttempts=0;isLoading=true;network=false;blocked=false;
+  web.CoreWebView2.Navigate(Schedule);
+ }
  public async Task ResumeOrNavigate(){
   if(!Ready||isLoading)return;
   if(blocked||network){Navigate(true);return;}
@@ -147,19 +160,34 @@ internal sealed partial class School : Form {
   if(!Ready)return new{type="closed"};
   if(blocked)return new{type="blocked"};
   if(network)return new{type="network",message=networkMessage};
-  if(isLoading)return op=="scan"?(object)new{type="busy"}:new{error="stale"};
+  bool roster=op=="listScan"||op=="listAct";
+  if(roster!=app.IsRoster)return new{error="stale"};
+  if(isLoading)return (op=="scan"||op=="listScan")?(object)new{type="busy"}:new{error="stale"};
   Uri u;
   if(!Uri.TryCreate(web.CoreWebView2.Source,UriKind.Absolute,out u)||!Allowed(u))return new{type="blocked"};
   if(signInPage||u.Host!=Sis||u.AbsolutePath.StartsWith("/sso/",StringComparison.OrdinalIgnoreCase)||u.Query.IndexOf("cmd=login",StringComparison.OrdinalIgnoreCase)>=0){
-   if(op=="act")return new{error="stale"};
+   if(op=="act"||op=="listAct")return new{error="stale"};
    return new{type="login"};
   }
   bool portal=u.AbsolutePath.StartsWith("/psp/",StringComparison.OrdinalIgnoreCase)&&u.AbsolutePath.IndexOf("/EMPLOYEE/HRMS/h/",StringComparison.OrdinalIgnoreCase)>=0;
   if(!portal&&(u.AbsolutePath.IndexOf("/SA_LEARNER_SERVICES",StringComparison.OrdinalIgnoreCase)<0||u.AbsolutePath.IndexOf(".SSR_SSENRL_",StringComparison.OrdinalIgnoreCase)<0)){
-   if(op=="act")return new{error="stale"};
+   if(op=="act"||op=="listAct")return new{error="stale"};
    return new{type="home"};
   }
   string key=MainForm.Str(request,"key");
+  if(roster){
+   if(!portal&&!u.AbsolutePath.EndsWith(".SSR_SSENRL_LIST.GBL",StringComparison.OrdinalIgnoreCase))
+    return op=="listAct"?(object)new{error="stale"}:new{type="home"};
+   if(op=="listAct"&&!System.Text.RegularExpressions.Regex.IsMatch(key,@"^(?:listGo|listChange|listFilters|listTerm[0-9]{1,2})$"))return new{error="stale"};
+   var listCommand=new{op=op,key=key,stamp=MainForm.Str(request,"stamp")};
+   if(listCommand.stamp.Length>10000)return new{error="stale"};
+   try{
+    string valueList=await web.CoreWebView2.ExecuteScriptAsync(listReader+"("+json.Serialize(listCommand)+")");
+    if(!app.IsRoster)return new{error="stale"};
+    if(!String.IsNullOrEmpty(valueList)&&valueList!="null")return json.DeserializeObject(valueList);
+   }catch{}
+   return op=="listAct"?(object)new{error="stale"}:new{type="busy"};
+  }
   if(op=="act"&&(!app.Armed||!app.KeyAllowed(key)))return new{error="操作已取消或未启用。"};
   object value;request.TryGetValue("value",out value);
   var body=new{op=op,key=key,stamp=MainForm.Str(request,"stamp"),value=value,explicitAction=app.KeyAllowed(key)&&MainForm.Bool(request,"explicit")};

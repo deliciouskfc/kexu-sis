@@ -16,17 +16,21 @@ for(const sub of ['src/ui','tests','deps','build','tmp','qa'])mkdirSync(join(dir
 const copy=[
 'build.ps1','src/Start.cs','src/Import.cs','src/MainForm.cs','src/School.cs','src/Registry.cs','src/app.ico','src/app.manifest','src/plan.xlsx',
 'tests/site.js','tests/Acceptance.cs','tests/planner_browser.py','tests/ui_test.py','tests/browser_test.py',
-...['app.js','index.html','ui.css','curriculum.js','schedule.js','plan.js','planner-ui.js','planning.js','planner.css','planner.html','runner.js','sis-page.js'].map(x=>'src/ui/'+x),
+...['app.js','index.html','ui.css','curriculum.js','schedule.js','plan.js','planner-ui.js','planning.js','planner.css','planner.html','late.css','late.html','late.js','runner.js','sis-page.js'].map(x=>'src/ui/'+x),
 ...['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt','pdf.min.mjs','pdf.worker.min.mjs','pdfjs-LICENSE.txt'].map(x=>'deps/'+x)]
 for(const f of copy)copyFileSync(join(root,f),join(dir,f))
 const result=await build({entryPoints:[join(root,'desktop-alice','engine.mjs')],bundle:true,platform:'browser',format:'iife',target:'es2022',write:false,legalComments:'inline',charset:'utf8',sourcemap:false})
 const compiled=result.outputFiles[0].text
 if (compiled.toLowerCase().includes('</script>'))throw Error('非法脚本边界')
 write('build/engine.js',compiled)
-let start=read('src/Start.cs').replaceAll('1.3.0','1.5.0')
+const listModule=read('alice-market/plugins/kexu-sis/schedule-page.mjs')
+const listReader=listModule.slice(listModule.indexOf('export function schedulePage(')).replace(/^export /,'').trim()
+if(!listReader.startsWith('function schedulePage('))throw Error('Missing standalone schedule adapter')
+write('src/ui/list-page.js',listReader)
+let start=read('src/Start.cs').replaceAll('1.3.0','1.6.0')
 write('src/Start.cs',start)
 write('src/MainForm.cs',edit(read('src/MainForm.cs'),'课序 1.3.0  ·  港中深 SIS 选课助手','课序  ·  AL-1S Cordis  ·  港中深 SIS 选课助手'))
-let html=edit(read('src/ui/index.html'),'课序 1.3.0','课序 1.5.0')
+let html=edit(read('src/ui/index.html'),'课序 1.3.0','课序 1.6.0')
 html=edit(html,'<nav><button id="connect"', '<nav><button id="aliceCore" class="link" title="查看课序插件状态" aria-label="AL-1S 插件状态">AL-1S</button><span class="vline"></span><button id="connect"')
 write('src/ui/index.html',html)
 write('src/ui/ui.css',read('src/ui/ui.css')+'\n'+read('desktop-alice/status.css'))
@@ -42,8 +46,8 @@ let curriculum=read('src/ui/curriculum.js')
 curriculum=edit(curriculum," const s=clean(q).toLowerCase().replace(/专业$/,'').trim();", " const exact=majors.find(m=>m.name.toLowerCase()===clean(q).toLowerCase());if(exact)return exact;\n const s=clean(q).toLowerCase().replace(/专业$/,'').trim();")
 write('src/ui/curriculum.js',curriculum)
 let app=read('src/ui/app.js')
-app=edit(app,"  const plan=Plan.parse(s);\n  if(!plan.items.length||record", "  if(planner.receiveCard(s))return;\n  const plan=Plan.parse(s);\n  if(!plan.items.length||record")
-app=edit(app,"   const plan=Plan.parse(s);\n   if(plan.items.length===0)", "   if(planner.receiveCard(s))return;\n   const plan=Plan.parse(s);\n   if(plan.items.length===0)")
+app=edit(app,"  const plan=Plan.parse(s);\n  if(!plan.items.length||record", "  if(!late.active()&&planner.receiveCard(s))return;\n  const plan=Plan.parse(s);\n  if(!plan.items.length||record")
+app=edit(app,"   const plan=Plan.parse(s);\n   if(plan.items.length===0)", "   if(!late.active()&&planner.receiveCard(s))return;\n   const plan=Plan.parse(s);\n   if(plan.items.length===0)")
 app=edit(app,'也可粘贴多行文字。','也可粘贴多行文字。Alice 武装舱选好课后，可复制整张「本学期清单」到主界面按 Ctrl + V，直接带入课号和时间偏好。')
 app=edit(app,'task=new SisRun(rpc,(kind,data)=>{','task=window.AliceKeXu.cart(rpc,(kind,data)=>{')
 app=edit(app,'  },opts);','  },opts,mode,demo);')

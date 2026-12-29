@@ -11,11 +11,20 @@ internal sealed partial class School {
   string js=File.ReadAllText(@"work\tests\site.js");
   var html="<!doctype html><meta charset='utf-8'><body><script>"+js+"\nwindow.fixture=fakeSchool(document,{searchLanding:true,inline:true,returnOnResults:true,teachers:{2214:'Chen Li<br>叶青',1049:'周天',3526:'金舟'}});</script></body>";
   var portal="<!doctype html><meta charset='utf-8'><body><a href='#signout'>Sign out</a><iframe name='TargetContent' id='ptifrmtgtframe' width='900' height='680' src='"+Cart.Replace("/psp/","/psc/")+"'></iframe></body>";
+  string listFrame="<!doctype html><meta charset='utf-8'><body><span class='SSSKEYTEXT'>2026-27 Term 2 | Undergraduate</span>";
+  string[] names={"CSC 1001","DDA 2001"}, states={"Enrolled","Wait Listed"};
+  for(int i=0;i<names.Length;i++){
+   listFrame+="<table><tr><td>"+names[i]+" - Test</td></tr><tr><td><table id='SSR_DUMMY_RECVW$scroll$"+i+"'><tr><th>Status</th><th>Units</th></tr><tr><td>"+states[i]+"</td><td>3</td></tr></table>"+
+    "<table id='CLASS_MTG_VW$scroll$"+i+"'><tr><th>Class Nbr</th><th>Section</th></tr><tr><td>"+(i==0?"1050":"3526")+"</td><td>L02</td></tr></table></td></tr></table>";
+  }
+  listFrame+="</body>";
+  string listPortal=portal.Replace(Cart.Replace("/psp/","/psc/"),Schedule.Replace("/psp/","/psc/"));
   core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
   core.WebResourceRequested+=(s,e)=>{
    bool frame=e.Request.Uri.Contains("/psc/");
    bool ok=frame||e.Request.Uri.Contains("/psp/");
-   var body=ok?(frame?html:portal):"";
+   bool list=e.Request.Uri.Contains("SSR_SSENRL_LIST.GBL");
+   var body=ok?(list?(frame?listFrame:listPortal):(frame?html:portal)):"";
    e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(body)),ok?200:404,ok?"OK":"Not Found","Content-Type: text/html; charset=utf-8");
   };
 #endif
@@ -72,6 +81,24 @@ internal sealed partial class MainForm {
    File.AppendAllText(log,"Public sign-in "+actual+"\n");
    if(!actual.Contains("signIn\":true")&&!actual.Contains("sts.cuhk.edu.cn"))ExitCode=2;
 #else
+   if(Start.LateStart){
+    await WaitFor("!document.getElementById('lateSpace').hidden && document.querySelectorAll('.laRow').length===3");
+    if(Armed||school!=null||await Eval("document.querySelector('#stop').hidden")!="true")throw new Exception("Late import auto-started.");
+    await Eval("document.querySelector('#lateRead').click()");
+    await WaitFor("!document.getElementById('lateActions').hidden && document.getElementById('lateWork').hidden");
+    string selection=await Eval("Array.from(document.querySelectorAll('#lateRows input:checked'),r=>r.closest('article').dataset.laCode)");
+    if(selection!="[\"MAT1011H\"]"||Armed)throw new Exception("Unexpected missing items "+selection);
+    File.AppendAllText(log,"Late Add excluded existing other lecture and waitlisted course. Only "+selection+"\n");
+    await CaptureWindow("native-late");
+    await Eval("document.querySelector('#lateRun').click()");
+    await WaitFor("document.querySelector('#lateWork').hidden && document.getElementById('lateStatus').textContent.includes('验证通过 1 门')",230);
+    string observed=await school.CheckSchool();
+    if(Armed||observed!="[1,1,1,0]")throw new Exception("Unexpected write set "+observed);
+    if(await Eval("document.querySelectorAll('.laRow').length===3&&document.querySelector('#lateMode').value==='validate'")!="true")throw new Exception("Lost plan.");
+    File.AppendAllText(log,"Late Add WebView [returned,added,validated,registered] "+observed+"\n");
+    await CaptureWindow("native-late-verified");
+    File.AppendAllText(log,"Exit 0\n");Close();return;
+   }
    if(Start.CheckCart){
     await WaitFor("document.querySelector('#stage').textContent.includes('本次仅检查')&&document.querySelector('#stop').hidden",160);
     string initialRead=await school.CheckSchool();

@@ -586,7 +586,7 @@ class SisRun {
   return p;
  }
  async checkout(p){
-  if(this.states.some(r=>r.status!=='valid'))throw new Halt('只有所有课程均明确通过本次验证，才会进入注册。购物车已保留。');
+  if(this.states.some(r=>r.status!=='valid'))throw new Halt('只有所有课程均明确通过本次验证，才会进入注册。购物车已保留。',this.lateAdd?'validation':'halt');
   if(this.states.some(r=>correction(r.item,r.actual)))throw new Halt('当期班号与原表不同。已保留购物车，请核对并保存更新后的课表，再单独启用注册。');
   if(!this.requestedTerm)throw new Halt('进入注册前需要在课表或设置中明确指定学期。');
   const targets=this.states.map(x=>x.actual);
@@ -650,6 +650,7 @@ class SisRun {
   this.states=items.map(x=>({item:{...x},actual:{...x},status:'pending',detail:''}));
   this.boundCareer=P.career(config.career||'UG');
   this.term=this.requestedTerm=P.term(config.term);
+  this.lateAdd=config.lateAdd===true;
   this.enroll=['prepare','register'].includes(config.mode);
   this.autoFinish=config.mode==='register'&&config.consent===true;
   if(!this.boundCareer||config.term&&!this.term)throw new Halt('请核对目标学期和课程层次。');

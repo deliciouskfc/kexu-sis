@@ -641,3 +641,233 @@ test('local OCR keeps its mandatory review and does not infer an instructor from
   assert(parsed.review.some((x) => x.includes('识别')))
   assert(parsed.items.every((x) => !x.teacher))
 })
+
+const latePlan = {
+  term, career: 'UG',
+  items: [sample, {code:'BBB1002',section:'L04',teacher:'老师甲',lab:'P02',labTeacher:'老师乙'},
+    {code:'CCC1003',section:'L02'}, {code:'DDD1004',section:'L01'},
+    {code:'EEE1005',section:'L01'}, {code:'FFF1006',section:'L03',tut:'T04'}],
+}
+const myList = {
+  term, career:'UG', complete:true, rows: [
+    { code:'AAA 1001', section:'L02', nbr:'9500', status:'Enrolled', grade:'SENSITIVE' },
+    { code:'AAA1001',section:'T01',status:'已注册' },
+    { code:'AAA1001',section:'L03',status:'Dropped' },
+    { code:'CCC1003',section:'L01',status:'Wait Listed' },
+    { code:'DDD1004',section:'L01',status:'已退选' },
+    { code:'EEE1005',section:'L01',status:'Validated' },
+    { code:'ZZZ1007',section:'L01',status:'已注册' },
+  ],
+}
+test('Late Add protects other sections, wait lists, unknown labels, drops, and applications', async () => {
+  const h=host(true)
+  const result=h.api.compareLateAdd({plan:latePlan,roster:myList,pending:['FFF1006']})
+  assert.deepEqual(result.counts,{enrolled:1,wait:1,pending:1,dropped:1,missing:1,review:1})
+  assert.deepEqual(result.rows.map((r)=>r.status),['enrolled','missing','wait','dropped','review','pending'])
+  assert.equal(result.rows[0].different,true)
+  assert.deepEqual(result.rows[0].sections,['L02'])
+  assert.deepEqual(result.missing.map((c)=>c.code),['BBB1002'])
+  assert.equal(result.missing[0].teacher,'老师甲')
+  assert.equal(result.missing[0].labTeacher,'老师乙')
+  assert.equal(result.rows[3].checked,false)
+  assert.equal(h.api.selectedLateAdd(result,['DDD1004'])[0].code,'DDD1004')
+  for (const codes of [['AAA1001'],['CCC1003'],['FFF1006'],['EEE1005'],['BBB1002','BBB1002'],[],['NOPE']])
+    assert.throws(()=>h.api.selectedLateAdd(result,codes))
+  const http=await h.run('late/compare',{plan:latePlan,roster:myList,pending:['FFF1006']})
+  assert(http.ok && http.counts.missing===1 && !JSON.stringify(http).includes('SENSITIVE'))
+  assert(!JSON.stringify(h.api.metrics()).includes('AAA1001'))
+  assert(![...h.routes.keys()].some((r)=>/\/late\/(?:apply|enroll|open|register|validate|act)$/.test(r)))
+  h.stop()
+})
+test('Late Add requires a complete, term-bound schedule. No guess from empty HTML or validation', () => {
+  const h=host()
+  for (const bad of [{term:'2610'},{career:'TPG'},{career:''},{partial:true},{incomplete:true},
+    {complete:false},{rows:[]},{empty:true},{rows:[{code:'???'}]},{rows:[{code:'AAA1001',nbr:'12'},{code:'DDD1004',nbr:'12'}]}])
+    assert.throws(()=>h.api.compareLateAdd({plan:latePlan,roster:{...myList,...bad}}))
+  assert.equal(h.api.compareLateAdd({plan:latePlan,roster:{...myList,rows:[],empty:true}}).counts.missing,6)
+  const missingId=h.api.compareLateAdd({plan:{term,items:[{nbr:'9998'},{code:'ABC3405'}]},roster:myList})
+  assert.equal(missingId.counts.review,2)
+  assert.throws(()=>h.api.compareLateAdd({plan:latePlan,roster:myList,pending:['XXX1100']}))
+  h.stop()
+})
+test('Late Add parses English/Chinese SIS List View and plain codes without grade or contact fields', () => {
+  const h=host()
+  const parse=(text)=>h.api.parseRoster({text,term})
+  const list=parse('2026–27 第二学期 | 本科生\nAAA 1001 - Demo\n状态\t学分\t评分\n已注册\t3\tPRIVATE_TEXT\n课程号码\t区段\t组件\n9001\tL01\t讲演\n9043\tT01\t辅导\nBBB 1002 - Title\nStatus\tUnits\nWaitlisted\t3\nClass Nbr\tSection\n9020\tL03')
+  assert.deepEqual(list.rows,[{code:'AAA1001',section:'L01',nbr:'9001',status:'enrolled'},{code:'BBB1002',section:'L03',nbr:'9020',status:'wait'}])
+  assert(!JSON.stringify(list).includes('PRIVATE_TEXT'))
+  const simple=parse('AAA1001\nBBB1002 L03 候补\nCCC 1003 已申请\nDDD1004,L01,Dropped\nEEE1005 未选上')
+  assert.deepEqual(simple.rows.map((r)=>r.status),['enrolled','wait','pending','dropped','missing'])
+  for (const t of ['','购物车\nAAA1001 L01','AAA1001 OK to Add.','AAA1001\nBAD','2026-27 Term 1\nAAA1001',
+    '2026-27 Term 2 | RPG\nAAA1001','AAA1001 L01 不明状态','AAA1001\nBBB1002 未通过','AAA1001\nStatus\tunits\nA\t3',
+    'My Class Schedule\nAAA 1001 - Demo\nStatus\tUnits\nEnrolled\t3\nBBB 1002 - Other'])
+    assert.throws(()=>parse(t),undefined,t)
+  h.stop()
+})
+test('Read-only SIS term selection verifies course level and stable schedule twice, then releases Cordis', async () => {
+  const h=host()
+  let selected=false,shown=false,reads=0
+  const ops=[]
+  const bridge=async(op,arg)=>{
+    if (op==='listOpen')return true
+    if (op==='listAct') {
+      ops.push(arg.key)
+      if (arg.key==='listTerm1')selected=true
+      if (arg.key==='listGo')shown=true
+      return {ok:true}
+    }
+    assert.equal(op,'listScan')
+    if (shown) {
+      reads++
+      return {type:'schedule',...myList}
+    }
+    return {type:'listTerms',stamp:'s',terms:[{term,career:'TPG',enabled:true},{term,career:'UG',enabled:true,checked:selected}]}
+  }
+  const task=h.api.createLateAddTask(bridge,()=>{},{poll:0})
+  const before=JSON.stringify(latePlan)
+  const result=await task.execute({plan:latePlan})
+  assert.equal(result.counts.missing,2)
+  assert.equal(reads,2)
+  assert.deepEqual(ops,['listTerm1','listGo'])
+  assert.equal(h.api.metrics().busy,false)
+  assert.equal(JSON.stringify(latePlan),before)
+  h.stop()
+})
+test('Late Add rejects an enrolled class on final recheck before any cart action, explicit consent required', async () => {
+  const h=host()
+  const ops=[]
+  const create=()=>h.api.createLateAddTask(async(op)=>{
+    ops.push(op)
+    return op==='listScan'?{type:'schedule',...myList}:true
+  },()=>{},{poll:0})
+  const data={plan:latePlan,codes:['AAA1001']}
+  await assert.rejects(create().execute(data,{mode:'validate'}))
+  await assert.rejects(create().execute(data,{mode:'register',consent:true}))
+  assert.equal(ops.length,0)
+  await assert.rejects(create().execute(data,{mode:'validate',consent:true}),/已选/)
+  assert.deepEqual(ops,['listOpen','listScan','listScan'])
+  h.stop()
+})
+test('Late Add does not infer a list on session expiry, repeated empty reads or stop', async () => {
+  const h=host()
+  const make=(value)=>h.api.createRosterTask(async(op)=>op==='listScan'?value:true,()=>{},{poll:0,timeout:30})
+  await assert.rejects(make({type:'login'}).execute({term,requireSession:true}),/登录/)
+  await assert.rejects(make({type:'schedule',...myList,rows:[]}).execute({term}),/空白/)
+  await assert.rejects(make({type:'schedule',...myList,term:'2610'}).execute({term}),/学期/)
+  await assert.rejects(make({type:'schedule',...myList,career:'TPG'}).execute({term}),/学期/)
+  const task=make({type:'busy'})
+  const pending=task.execute({term})
+  await assert.rejects(make({type:'busy'}).execute({term}),/已有/)
+  task.stop()
+  await assert.rejects(pending,/停止/)
+  assert(!h.api.metrics().busy)
+  h.stop()
+})
+
+test('Late Add keeps instructor order and internal commas, and rejects mismatched localized term headers', () => {
+  const h=host()
+  assert.deepEqual(h.api.teachers({meetings:[{teacher:'Wang, Fang,\nLiu, Su'}]}),['Wang, Fang','Liu, Su'])
+  const read=(text)=>h.api.parseRoster({term,career:'UG',text})
+  for (const t of ['2026–27 第一学期 | 本科生','2026—2027 Semester 1','2026-27 Term 2 / TPG','学期代码 2610']) {
+    assert.throws(()=>read(t+'\nMy Class Schedule\nAAA 1001 - Demo\nStatus\tUnits\nEnrolled\t3'))
+  }
+  assert.throws(()=>read('AAA1001\nNext page'))
+  assert.throws(()=>read('My Class Schedule\nAAA1001 BBB1002\nStatus\tUnits\nEnrolled\t3'))
+  assert.equal(read('学期 2620 | UG\nAAA1001 L01 Wait Listed #2').rows[0].status,'wait')
+  assert.equal(read('学期 2620\nAAA1001 001 申请中').rows[0].section,'001')
+  h.stop()
+})
+test('Late Add requires consecutive stable readings across login and does not reuse a finished task', async()=>{
+  const h=host()
+  const before={type:'schedule',...myList}
+  const steps=[before,{type:'login'},{type:'home'},before,{type:'busy'},before,before]
+  const seen=[]
+  const reader=h.api.createRosterTask(async(op)=>{
+    seen.push(op)
+    return op==='listScan'?steps.shift():true
+  },()=>{},{poll:0})
+  const roster=await reader.execute({term})
+  assert.equal(roster.rows.length,myList.rows.length)
+  assert.equal(steps.length,0)
+  assert.equal(seen.filter((op)=>op==='focus').length,1)
+  await assert.rejects(reader.execute({term}),/重新发起/)
+  h.stop()
+})
+test('Late Add never resumes a cart write through a new sign-in, or silently accepts an empty list', async()=>{
+  const h=host()
+  const ops=[]
+  const task=(roster)=>h.api.createLateAddTask(async(op)=>{
+    ops.push(op)
+    if (op==='listScan')return {type:'schedule',...roster}
+    return op==='scan'?{type:'login'}:true
+  },()=>{},{poll:0,pause:0})
+  const data={plan:latePlan,codes:['BBB1002']}, opts={mode:'validate',consent:true}
+  await assert.rejects(task({...myList,rows:[],empty:true}).execute(data,opts),/为空/)
+  assert(!ops.includes('open'))
+  const {result}=await task(myList).execute(data,opts)
+  assert(!result.ok)
+  assert.match(result.message,/登录状态/)
+  assert(!ops.includes('act')&&!ops.includes('focus'))
+  assert(!h.api.metrics().busy)
+  h.stop()
+})
+test('Late Add compares all combinations of statuses independently of lecture/tutorial row order',()=>{
+  const h=host()
+  const states=['enrolled','wait','pending','unknown','dropped','missing']
+  const priority=['enrolled','wait','pending','review','dropped','missing']
+  for(const [i,x] of states.entries())for(const [j,y] of states.entries())for (const local of [false,true]){
+    const code='AAA1001'
+    const data=h.api.compareLateAdd({plan:{term,items:[{code,section:'L02',tut:'T01',wait:true}]},
+      roster:{term,career:'UG',complete:true,rows:[{code,section:'T01',status:x},{code,section:'L03',status:y}]},
+      pending:local?[code]:[]})
+    const expected=priority[Math.min(i,j,local?2:5)]
+    assert.equal(data.rows[0].status,expected)
+    assert.equal(data.rows[0].checked,expected==='missing')
+    assert.equal(data.rows[0].selectable,['missing','dropped'].includes(expected))
+    assert.equal(data.missing.length,Number(expected==='missing'))
+    if(data.missing.length)assert(data.missing[0].wait)
+  }
+  h.stop()
+})
+
+test('Late Add requires a separate deliberate re-add for a previously dropped class', async () => {
+  const h=host()
+  const seen=[]
+  const create=()=>h.api.createLateAddTask(async(op)=>{
+    seen.push(op)
+    if (op==='listScan')return {type:'schedule',...myList}
+    if (op==='scan')return {type:'closed'}
+    return true
+  },()=>{},{poll:0,pause:0})
+  const input={plan:latePlan,codes:['DDD1004']}
+  const opts={mode:'validate',consent:true}
+  await assert.rejects(create().execute(input,opts),/退选记录/)
+  assert(!seen.includes('open'))
+  const result=await create().execute(input,{...opts,readd:input.codes})
+  assert.equal(result.result.kind,'closed')
+  assert(!seen.includes('act'))
+  h.stop()
+})
+test('Late Add expands a recognized display filter once and re-reads both stable snapshots',async()=>{
+  const h=host()
+  let applied=false, actions=0, reads=0
+  const task=h.api.createRosterTask(async(op,args)=>{
+    if (op==='listScan'){
+      if (!applied)return {type:'listFilters',term,career:'UG',stamp:'filter'}
+      reads++
+      return {type:'schedule',...myList}
+    }
+    if (op==='listAct'){
+      assert.equal(args.key,'listFilters')
+      assert.equal(args.stamp,'filter')
+      actions++
+      applied=true
+    }
+    return true
+  },()=>{},{poll:0})
+  const roster=await task.execute({term})
+  assert.equal(roster.rows.filter((r)=>r.status==='dropped').length,2)
+  assert.equal(actions,1)
+  assert.equal(reads,2)
+  h.stop()
+})

@@ -36,14 +36,14 @@ function call(op,data={}){
 }
 host?.addEventListener('message',msg=>{
  const m=msg.data;
- if(m.signal==='stop'){if(planner?.active())planner.stop();else cancel();return}
+ if(m.signal==='stop'){if(late?.working())late.stop();else if(planner?.active())planner.stop();else cancel();return}
  if(m.signal==='connection'){$('connect').classList.toggle('live',m.connected);$('connectLabel').textContent=m.connected?'SIS 已连接':'打开 SIS';return}
  let id=String(m.id),entry=queue.get(id);if(!entry)return;
  clearTimeout(entry.timer);queue.delete(id);
  if(m.error)entry.reject(Error(m.error));else entry.resolve(m.result);
 });
 let task=null,busy=false,loading=false,demo=false,record=null,progress=[],result=null,initial=true,epoch=0,guardTime=0,toastTimer=0,notes=[],termOptions=[],timer=null,manualTerm='',manualCareer='';
-let planner;
+let planner,late;
 const statusLabels={pending:['待处理',''],working:['核对中','work'],existing:['已在车内','good'],skipped:['已跳过','warn'],review:['待核对','warn'],added:['已加车','good'],valid:['验证通过','good'],invalid:['未通过','bad'],prepared:['待确认','work'],enrolled:['注册成功','good'],wait:['已候补','warn'],resolved:['已核对','good']};
 const modeLabels={inspect:'只检查购物车',validate:'加入购物车并验证',cart:'加入购物车',prepare:'前往选课确认',register:'开始选课并注册'};
 const modeTips={inspect:'只核对学期、已有班次和加车入口，不填班号、不验证、不注册。',validate:'检查先修条件、名额和时间冲突。验证通过后仍需注册。',cart:'添加本次班次，保留购物车里原有的课程。',prepare:'所有课程验证通过后，进入选课确认页或停在校方的验证码步骤。由你完成注册。',register:'验证码由你在学校窗口填写。确认页与课表逐项一致时，只点击一次「完成注册」。'};
@@ -94,6 +94,8 @@ function render(){
  $('sample').innerHTML=icon(demo?'close':'play')+(demo?'退出示例':'试用示例');
  $('sample').disabled=active;$('template').disabled=busy||loading;
  $('quickPlan').disabled=busy||loading||demo;
+ $('lateOpen').disabled=busy||loading||demo;
+ late?.render();
  $('quickPlan').title=demo?'先退出示例，再用真实课程排课':'按专业、学期与时间偏好生成课表';
  $('connect').disabled=demo;$('connect').title=demo?'退出示例后可连接 SIS':'打开校方窗口';
  $('modeNote').textContent=demo?'示例只使用本机模拟页面，不会连接 SIS。':modeTips[mode];
@@ -158,7 +160,7 @@ function render(){
 }
 function invalidate(){progress=[];result=null;notes=[];termOptions=[];$('consent').checked=false}
 function clear(){
- cancel();record=null;demo=false;invalidate();resetMode();manualTerm='';manualCareer='';termValue('');$('career').value='UG';$('file').value='';render();
+ cancel();late?.clearRoster();record=null;demo=false;invalidate();resetMode();manualTerm='';manualCareer='';termValue('');$('career').value='UG';$('file').value='';render();
 }
 function adopt(data,name,source,asDemo=false){
  if(busy)return;
@@ -174,7 +176,7 @@ function adopt(data,name,source,asDemo=false){
  if(!data.items.length)record.review=[];
  render();
  const clean=record.items.length>0&&record.items.every(x=>(x.nbr||x.code&&x.section)&&!x.wait)&&!issues().length&&!record.review.length;
- if($('auto').checked&&!demo&&clean&&['import','paste'].includes(source)&&!risky()&&record.kind!=='ocr'&&record.kind!=='ics'&&record.kind!=='grid')schedule();
+ if(!late?.active()&&$('auto').checked&&!demo&&clean&&['import','paste'].includes(source)&&!risky()&&record.kind!=='ocr'&&record.kind!=='ics'&&record.kind!=='grid')schedule();
 }
 function schedule(){
  guardTime=Date.now()+6000;
@@ -230,6 +232,7 @@ function pasteDialog(text='',fromRaw=false){
  $('dialogBody').onkeydown=null;$('clip').value=text;$('clip').focus();
 }
 function fromImport(file,name,idx=-1){
+ if(late.restoreFile(file,name))return;
  if(file.kind==='xlsx'&&file.sheets.length>1&&idx<0){
   modal('选择一份课表','<p>工作簿中有多张表，只处理选定的一张。</p><div class="select"><select id="sheets">'+file.sheets.map((s,i)=>'<option value="'+i+'">'+H(s.name)+'</option>').join('')+'</select>'+icon('down')+'</div>',
    [['取消',close],['读取课表',()=>{let i=+$('sheets').value;close();fromImport(file,name,i)},'button primary']]);return;
@@ -243,7 +246,7 @@ function fromImport(file,name,idx=-1){
  adopt(plan,name,'import');
 }
 async function importFile(f){
- if(!f||busy||loading)return;
+ if(!f||busy||loading||late?.working())return;
  if(f.size>16777216){toast('文件最大为 16 MB。');return}
  cancel();let token=++epoch;loading=true;
  $('stage').textContent='正在本机读取课表…';$('bar').style.width='22%';render();
@@ -271,21 +274,24 @@ $('file').addEventListener('change',()=>importFile($('file').files[0]));
 $('dropzone').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}});
 on('dropzone',choose);on('replace',choose);on('new',()=>edit());on('addRow',()=>edit());on('paste',()=>pasteDialog());on('raw',()=>pasteDialog(record.raw,true));
 document.addEventListener('dragover',e=>{
- e.preventDefault();if(!planner.active()&&!busy&&!loading&&!$('dialog').open&&e.dataTransfer.types.includes('Files')){$('dropMask').hidden=false;e.dataTransfer.dropEffect='copy'}
+ e.preventDefault();if(!planner.active()&&!late.working()&&!busy&&!loading&&!$('dialog').open&&e.dataTransfer.types.includes('Files')){$('dropMask').hidden=false;e.dataTransfer.dropEffect='copy'}
 });
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget||e.clientX<1||e.clientY<1)$('dropMask').hidden=true});
 document.addEventListener('drop',e=>{
  e.preventDefault();$('dropMask').hidden=true;
  if(planner.active()){toast('请返回「我的预选课表」导入文件，排课设置会保留。');return}
- if(busy||loading||$('dialog').open)return;
+ if(late.working()||busy||loading||$('dialog').open)return;
  if(e.dataTransfer.files.length===1)importFile(e.dataTransfer.files[0]);
  else if(e.dataTransfer.files.length>1)toast('每次请只拖入一份预选课表。');
  else autoPaste(e.dataTransfer.getData('text/plain'));
 });
 document.addEventListener('paste',e=>{
  if(planner.active())return;
- if(busy||loading||$('dialog').open)return;
+ if(late.working()||busy||loading||$('dialog').open)return;
  e.preventDefault();let t=e.clipboardData?.getData('text/plain')||'';
+ if(late.active()&&record&&t.trim()){
+  $('latePaste').click();if($('lateClip'))$('lateClip').value=t;return
+ }
  if(t.trim())autoPaste(t);else if(e.clipboardData?.files[0])importFile(e.clipboardData.files[0]);
 });
 document.addEventListener('keydown',e=>{
@@ -336,7 +342,7 @@ function showResult(res){
  $('bar').style.background=res.ok?'#27876B':'#C68B46';
 }
 async function start(checkOnly=false){
- if(busy||!record||!record.items.length||loading||issues().length)return;
+ if(late?.active()||busy||!record||!record.items.length||loading||issues().length)return;
  if(timer){clearInterval(timer);timer=null}
  let consent=$('consent').checked,mode=checkOnly===true?'inspect':$('mode').value;
  if(risky()&&(!consent||!$('term').value))return;
@@ -384,13 +390,13 @@ for(const k of ['term','career','mode','consent','auto'])$(k).addEventListener('
 });
 on('connect',()=>{if(timer)cancel();return call('view')});on('see',()=>call('view'));
 on('help',()=>{
- modal('使用指南','<div class="guide"><h3>按专业快速排课</h3><p>打开「快速排课」，输入专业或缩写、入学年份、目标学期，点「读取修读计划」。按官网原文选择方向、替代课、选修和体育项目。英语与通识等课程按个人进度补充。</p><p>勾选时间限制，点击「生成课表」。不要早八会排除 10 点前的课，不要晚课会排除 18 点后结束的课。点课程旁的「选老师 / 班次」或课表中的课程，分别选择讲课、辅导和实验老师。只选老师会自动搭配其班次。老师临时变更、未公布或无法唯一核对时，工具会保留购物车原样并提示。选择「采用此方案」只更新本机预选清单，确认后再加车和验证。</p><h3>1　导入本学期的计划</h3><p>拖入 Excel、CSV、TXT、TSV、JSON、ICS、截图或 PDF，也可粘贴多行文字。一次只处理一个学期。表格可加「讲课老师」「辅导老师」「实验老师」列，填写 SIS 的完整姓名。截图和 PDF 用本机 OCR 提取，须先核对。</p><p><code>CSC1001 L01 T02</code> 指定课程、讲课班和辅导班。<br><code>MAT1011H L03 (2214)</code> 额外指定数字班号。<br>只有班号时，一行写一个。示例数字仅供演示。</p><p>学期可写 <code>2026-27 Term 2</code> 或 <code>学期 2620</code>。把学期放在文本首行，或在 Excel 的学期列填写。未指定时只有 SIS 提供唯一匹配项才会继续。</p><h3>2　在校方窗口登录</h3><p>学校使用统一认证。已有有效会话时直接继续，首次登录或会话过期时请在学校窗口完成验证。打开正式选课前，请按教务处邮件确认开放时间。</p><h3>3　查看每门课的处理结果</h3><p>同时填写代码和讲课班时，优先用当期 SIS 目录核对并更新旧班号。可先选「只核对当期班号」再保存新课表。只填数字班号时请确保它属于目标学期。</p><p>已有相同班次会跳过。工具只验证本次确认的班次，保留车内其他课程。「未满足选课条件」来自学校验证报告，具体限制请看该课下方的原文。</p><h3>4　需要注册时单独开启</h3><p>加入购物车和验证通过都不代表完成注册。选课模式要求明确指定学期并一次性授权。验证码由你在 SIS 输入。如果需要人工完成最后一步，请在学校窗口核对后提交。最终结果以 SIS 的「我的课程表」列表为准。</p><p><button id="readFaq">教务处 SIS 常见问题</button>　<button id="readGuide">选课和改选说明</button></p></div>',[['知道了',close,'button primary']]);
+ modal('使用指南','<div class="guide"><h3>加退课周补选 · Late Add</h3><p>先打开「Late Add 补选」，再导入原预选课表。指定学期和课程层次，点「读取 SIS 正式课表」。已选其他班、候补中和已标记申请中的课自动跳过。退过的课须单独勾选。首次只加车并验证，需要注册时另选执行方式。满班或受限课程可按学院要求提交申请。截止后请依教务处逾期加课规定办理。</p><p>保存进度可在下次恢复原清单、暂不补选的课和本机申请标记。不会保存登录信息、正式课表或注册授权。</p><h3>按专业快速排课</h3><p>打开「快速排课」，输入专业或缩写、入学年份、目标学期，点「读取修读计划」。按官网原文选择方向、替代课、选修和体育项目。英语与通识等课程按个人进度补充。</p><p>勾选时间限制，点击「生成课表」。不要早八会排除 10 点前的课，不要晚课会排除 18 点后结束的课。点课程旁的「选老师 / 班次」或课表中的课程，分别选择讲课、辅导和实验老师。只选老师会自动搭配其班次。老师临时变更、未公布或无法唯一核对时，工具会保留购物车原样并提示。选择「采用此方案」只更新本机预选清单，确认后再加车和验证。</p><h3>1　导入本学期的计划</h3><p>拖入 Excel、CSV、TXT、TSV、JSON、ICS、截图或 PDF，也可粘贴多行文字。一次只处理一个学期。表格可加「讲课老师」「辅导老师」「实验老师」列，填写 SIS 的完整姓名。截图和 PDF 用本机 OCR 提取，须先核对。</p><p><code>CSC1001 L01 T02</code> 指定课程、讲课班和辅导班。<br><code>MAT1011H L03 (2214)</code> 额外指定数字班号。<br>只有班号时，一行写一个。示例数字仅供演示。</p><p>学期可写 <code>2026-27 Term 2</code> 或 <code>学期 2620</code>。把学期放在文本首行，或在 Excel 的学期列填写。未指定时只有 SIS 提供唯一匹配项才会继续。</p><h3>2　在校方窗口登录</h3><p>学校使用统一认证。已有有效会话时直接继续，首次登录或会话过期时请在学校窗口完成验证。打开正式选课前，请按教务处邮件确认开放时间。</p><h3>3　查看每门课的处理结果</h3><p>同时填写代码和讲课班时，优先用当期 SIS 目录核对并更新旧班号。可先选「只核对当期班号」再保存新课表。只填数字班号时请确保它属于目标学期。</p><p>已有相同班次会跳过。工具只验证本次确认的班次，保留车内其他课程。「未满足选课条件」来自学校验证报告，具体限制请看该课下方的原文。</p><h3>4　需要注册时单独开启</h3><p>加入购物车和验证通过都不代表完成注册。选课模式要求明确指定学期并一次性授权。验证码由你在 SIS 输入。如果需要人工完成最后一步，请在学校窗口核对后提交。最终结果以 SIS 的「我的课程表」列表为准。</p><p><button id="readFaq">教务处 SIS 常见问题</button>　<button id="readGuide">选课和改选说明</button></p></div>',[['知道了',close,'button primary']]);
  on('readFaq',()=>call('source',{name:'faq'}));on('readGuide',()=>call('source',{name:'guide'}));
 });
 on('privacy',()=>{
  modal('登录数据与隐私','<div class="guide"><p>课表由本机处理，当前清单和排课条件保留在本次窗口中。需要下次继续时，可主动保存为 JSON。截图或 PDF 不会上传到识别服务。</p><p>快速排课向教务处官网读取公开的本科生手册和修读计划，用本机 PDF.js 提取文字。课程查询通过学校 SIS 页面进行。公开文件、上课时间、教室和班次关联会在 D 盘单独缓存。清除登录数据不会删除这些课程资料。</p><p>学校登录使用独立的 Edge WebView2 窗口。助手不会读取密码、验证码或导出登录令牌。登录会话由浏览器管理，关闭窗口后可能仍然有效。</p><p>清除登录数据将关闭本工具的学校窗口，清除其缓存、Cookie 和站点存储，不改动外部浏览器或 SIS 课程记录。</p><p id="privacyStatus" role="status"></p><details><summary>组件许可</summary><pre id="notices"></pre></details></div>',[['清除本工具登录数据',async()=>{
-  if(busy||planner.working()){$('privacyStatus').textContent='请先停止执行。';return}
-  await call('clearSession');$('privacyStatus').textContent='已清除本工具的登录数据。';
+  if(busy||planner.working()||late.working()){$('privacyStatus').textContent='请先停止执行。';return}
+  await call('clearSession');late.clearRoster();$('privacyStatus').textContent='已清除本工具的登录数据。';
  },'ghost remove'],['关闭',close,'outline']]);
  call('license').then(x=>{if($('notices'))$('notices').textContent=x.license}).catch(()=>{});
 });
@@ -402,11 +408,17 @@ planner=PlannerUI.mount({$,H,icon,call,modal,close,on,toast,save,
   $('mode').value='validate';adopt(data,name,'manual');
   toast('已放入预选课表。确认后可加车并验证。');
  }});
+late=LateAddUI.mount({$,H,icon,on,call,modal,close,toast,save,edit,choose,csvValue,pause:cancel,resume:render,
+ current:()=>({record,busy:busy||loading,demo,issues:issues(),term:$('term').value,career:$('career').value}),
+ pastePlan:()=>pasteDialog(),
+ adopt:(data,name)=>{manualTerm=data.term;manualCareer=data.career;adopt(data,name,'manual')}
+});
 window.addEventListener('focus',()=>{
  if(host&&!$('olderApp').hidden)call('writerStatus').then(x=>{$('olderApp').hidden=!x.older}).catch(()=>{});
 });
 if(host)call('ready').then(async x=>{
  $('olderApp').hidden=!x?.older;
+ if(x?.late&&initial&&!record&&!planner.active())late.open();
  if(x?.quick&&initial&&!record&&!planner.active()){$('quickPlan').click();return}
  if(!x?.data||!initial||record||planner.active())return;
  if(!x.checkCart){fromImport(x.data,x.name);return}

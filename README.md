@@ -2,9 +2,15 @@
 
 香港中文大学（深圳）SIS 选课助手。可从一张预选课表开始，也可以输入专业、入学年份和学期，从教务处修读计划排出一周课表。
 
-**[下载 Windows 工作台 1.5.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.5.0/KeXu-Alice.exe)**　·　[Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.5.0/KeXu-Plan.xlsx)　·　[Alice 插件 1.1.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.5.0/kexu-sis-1.1.0.zip)　·　[全部下载与校验值](https://github.com/deliciouskfc/kexu-sis/releases/tag/v1.5.0)
+**[下载 Windows 工作台 1.6.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Alice.exe)**　·　[Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Plan.xlsx)　·　[Alice 插件 1.2.0](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/kexu-sis-1.2.0.zip)　·　[全部下载与校验值](https://github.com/deliciouskfc/kexu-sis/releases/tag/v1.6.0)
 
-![课程示例。可从周课表或右侧列表切换老师和班次](docs/teacher-plan.png)
+## 加退课周补选 · Late Add
+
+**先打开「Late Add 补选」，再导入原预选表。** 核对学期后点「读取 SIS 正式课表」。工作台只勾选当前缺少的课程，保留同课其他班和候补位置。退选记录要单独勾选，已申请的课可标记为申请中。
+
+默认只加车并验证。正式注册需在 Windows 工作台选择「验证通过后正式补选」并单次授权。执行前重读正式课表，状态变了会先更新清单。学校返回全部注册成功后，再读一次正式课表确认结果。支持[保存进度、导出结果和查看学院申请流程](docs/usage.md#加退课周补选)。
+
+![Late Add 离线测试场景，展示同课不同班、候补、退选和申请中的处理](docs/late-partial.png)
 
 ## 开始使用
 
@@ -19,9 +25,11 @@
 | 将方案加入购物车 | 核对学期和老师，选「采用此方案」更新本机清单，再执行加车和验证。学校登录与验证码在独立的 SIS 窗口完成 |
 
 > [!IMPORTANT]
-> 默认开启「导入后自动开始」。班次明确且无警告的文件或粘贴内容会在 6 秒后开始加车并验证。只想预览时，请先关闭自动开始。加车和验证均不代表注册成功。
+> 普通导入默认开启「导入后自动开始」。班次明确且无警告的文件或粘贴内容会在 6 秒后开始加车并验证。只想预览时，请先关闭自动开始。补选模式没有倒计时。加车和验证均不代表注册成功。
 
 如果当期目录里老师变更或无法确认，课序会提示核对，保留已有班次。课程要求、开放时间、先修资格和注册结果以学校系统为准。截图使用虚构课程和姓名。
+
+![模拟课程的老师选择与周课表](docs/teacher-plan.png)
 
 [完整操作说明](docs/usage.md) · [老师选择界面](docs/teacher-1150.png) · [测试范围与结果](docs/verification.md)
 

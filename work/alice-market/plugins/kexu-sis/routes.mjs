@@ -73,6 +73,7 @@ export function registerRoutes(ctx, api, board) {
   mount('POST', 'parse', api.parsePlan)
   mount('POST', 'schedule', api.schedule)
   mount('POST', 'compare', api.compareCart)
+  mount('POST', 'late/compare', api.compareLateAdd)
   mount('POST', 'study', (input) => api.study(input))
   mount('POST', 'quick', (input) => api.quick(input))
   // Card actions cannot trigger SIS queries or writes, even with a forged body.

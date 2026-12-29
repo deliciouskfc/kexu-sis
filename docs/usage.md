@@ -1,6 +1,48 @@
-# 课序 · Alice 版 1.5.0
+# 课序 · Alice 版 1.6.0
 
-**直接用 [KeXu-Alice.exe](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.5.0/KeXu-Alice.exe)**。这是 Windows 10/11 x64 工作台 1.5.0，内置 AL-1S Cordis 23.1.0 和 `kexu-sis` 1.1.0。无需先装市场插件，右上角「AL-1S」可查看状态。打开新版前请先关闭正在操作 SIS 的旧版工作台。
+**直接用 [KeXu-Alice.exe](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Alice.exe)**。这是 Windows 10/11 x64 工作台 1.6.0，内置 AL-1S Cordis 23.1.0 和 `kexu-sis` 1.2.0。无需先装市场插件，右上角「AL-1S」可查看状态。打开新版前请先关闭正在操作 SIS 的旧版工作台。
+
+## 加退课周补选
+
+在学校通知的加退课时间内，按原计划和当前正式课表的差异补课。
+
+1. **先点首页的「Late Add 补选」**，再导入当初想选的完整课表。已经导入时直接点补选入口，可以取消尚未结束的自动加车倒计时。补选页不会在导入后自动执行。
+2. 选择目标学期和课程层次，点「读取 SIS 正式课表」。登录和验证码在学校窗口完成。工具从「我的课程表」列表核对课程，收起、分页、只显示部分状态或学期不明的页面不能作为完整课表。若自动进入失败，可在 SIS 窗口切到列表、展开全部课程和状态后，点「读取 SIS 当前列表」。
+3. 核对「待补选」中的课。课程名、老师与时间只在本机目录有唯一匹配的班次时显示，旁边注明目录日期。可以取消不打算补的课，或点「修改班次」调整老师和班别。修改后需要重新核对正式课表。
+4. 选择执行方式。**默认只加车并验证**。若部分课程未通过，查看学校原因，再点「只选验证通过的课」。需要注册时另选「验证通过后正式补选」，核对本批课程和班次并授权。只想自己完成最后一步时选「进入补选确认页」。
+5. 每次执行前都会重新读取正式课表。选课状态发生变化时先更新列表并停止本批操作。登录失效须重新登录。学校确认全部注册成功后，课序会回读一次正式课表。若课表更新滞后或结果不明，请稍后手动刷新，工具不会重发注册。
+
+| 课序显示 | 默认处理 |
+| --- | --- |
+| 已选上 | 同一课号已选其他班也保留，显示原计划和实际班次 |
+| 候补中 | 跳过并保留候补位置 |
+| 申请中 | 跳过 SIS 已显示的申请及本人标记的申请 |
+| 已退选 | 默认取消勾选，需要恢复时逐门选择 |
+| 待核对 | 缺少课号、目标班次不明确或状态未知，请核实后再读 |
+| 待补选 | 勾选可处理的缺课，保留预选的老师、辅导、实验和候补偏好 |
+
+**购物车、验证通过及验证失败的记录都不能用来判断是否已选上。** 只有校方明确显示空课表时才可以按空表处理，执行前需要额外确认。工具不退课、不换掉已选班次、不定时轮询余量。
+
+### 粘贴、保存和恢复
+
+- 无法自动读取时可点「粘贴已选课程」，粘贴完整的「我的课程表 → 列表查看」内容，或每行一个课号。仅填课号按已选处理。候补、申请中或已退选的课程，请在课号后注明对应状态。核对识别结果与完整性后可以比对、导出。自动执行仍需从 SIS 复核当期正式课表。
+- 点「保存进度」保存预选清单、不想补的课和本机申请标记。进度文件不保存正式课表、登录数据、本次恢复退选的勾选或注册授权。下次直接导入进度文件，再读一次正式课表。
+- 点击「导出结果」保存本机 CSV。表格包含预选和已选班别、原课表状态、本次处理及说明。请自行保管导出文件。
+
+在工作台所在目录运行下列命令也能打开补选页。第二条请替换为实际的本机文件路径。
+
+```powershell
+& .\KeXu-Alice.exe --late-add
+& .\KeXu-Alice.exe --late-add "D:\课表\我的预选课表.json"
+```
+
+### 满班、受限课及逾期申请
+
+满班或不满足自助加选条件时，按学院通知判断能否走申请流程。可从「学院加课申请」查看指引，到 SIS「学生中心 → 我的申请 → 加课」填写并提交。**只有在 SIS 实际提交后，再在课序标记为已申请。** 本机标记只会让工具跳过这门课。取消标记不会撤销校方申请。学院批准后重新读取正式课表。
+
+本功能用于加退课周内的选课。超过截止时间须按学校规定办理逾期加课。参阅[教务处选课和改选规定](https://registry.cuhk.edu.cn/page/24)、[加课申请说明](https://registry.cuhk.edu.cn/faq/162/search)和 [SIS 常见问题](https://registry.cuhk.edu.cn/faq/191/search)。
+
+![补选回放，课号和结果均来自离线测试](./late-partial.png)
 
 ## 给同一门课换老师
 
@@ -16,7 +58,7 @@
 ## 已有预选课表
 
 1. 建议第一次点「试用示例」或将「执行到哪一步」设为「只检查购物车」，熟悉流程。
-2. 拖入 Excel、CSV、TSV、TXT、JSON、ICS、截图或 PDF。也可以直接按 Ctrl + V 粘贴。使用 [Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.5.0/KeXu-Plan.xlsx) 时，原有七列照常填写。H、I、J 列依次为讲课、辅导和实验老师，留空表示不限。支持导入旧版 JSON。
+2. 拖入 Excel、CSV、TSV、TXT、JSON、ICS、截图或 PDF。也可以直接按 Ctrl + V 粘贴。使用 [Excel 预选模板](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Plan.xlsx) 时，原有七列照常填写。H、I、J 列依次为讲课、辅导和实验老师，留空表示不限。支持导入旧版 JSON。
 3. **默认是「加入购物车并验证」，并已勾选「导入后自动开始」。** 对课号班次明确且没有警告的文件或粘贴内容，会在 6 秒倒计时结束后执行。点「停止」或按 Esc 可以取消。若只想看课表，请先关掉自动开始。截图、PDF 和有歧义的结果需先核对。
 4. 在课序打开的学校窗口完成统一认证及校方要求的验证。登录后停在搜课页时，工具会识别已登录状态并尝试回到注册购物车。外部 Chrome、Edge 或其他设备的登录状态不会自动共享到此窗口。
 5. 已有同班会跳过重复添加。若指定了老师，会先按当期目录复核。老师变更、姓名无法确认或同课不同班时，保留车内原班次并提示核对。原表同时带课程代码与班别时，按指定学期核对实际数字班号。若结果不明确，先查看 SIS，避免重复提交。停止后已经加进购物车的课程会保留。
@@ -36,7 +78,7 @@
 
 ## 在 THZH Alice 中使用
 
-[上游 PR #1](https://github.com/thomasthzh/THZH-Alice-Marketplace/pull/1) 对应提交 [0cca7f0](https://github.com/deliciouskfc/THZH-Alice-Marketplace/commit/0cca7f07fbec1fb35a1295a03696adb6b773edeb)。可使用 [插件目录](../work/alice-market/plugins/kexu-sis) 和 [插件压缩包](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.5.0/kexu-sis-1.1.0.zip)，两者任选其一即可。
+[上游 PR #1](https://github.com/thomasthzh/THZH-Alice-Marketplace/pull/1)。可使用 [插件目录](../work/alice-market/plugins/kexu-sis) 和 [插件压缩包](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/kexu-sis-1.2.0.zip)，两者任选其一即可。
 
 1. 需要让已安装的 Alice 显示原生卡片时，把完整的 `kexu-sis` 文件夹放进武装舱显示的外部插件目录，默认是 `~/.thzh-alice/plugins/`。文件夹里直接就是 `alice-plugin.json` 和 `index.mjs`。已有旧版插件时，先在武装舱停用，保留一份旧版备份，再用新版完整目录替换。
 2. 在武装舱点「重扫外部插件」并启用「课序」。在「专业与年级」和「下一学期」选择条件，点「读取修读计划」。用「上一项 / 下一项」切换体育、替代课和选修组。用「上一组 / 下一组」翻页。若体育项目有多个课号，需再选班别。
@@ -50,4 +92,4 @@
 
 - **市场插件只提供排课、核对、加车和验证，不提交正式注册。** 验证通过不代表已选上。工作台保留原版独立的「进入选课确认页」和「验证通过后完成注册」，需要另选对应模式、指定学期和本次授权。校方验证码由本人填写，最终结果以 SIS 的「我的课程表」为准。
 - 工作台使用本机 WebView2、Windows 本机 OCR 和内置 PDF.js，不上传个人课表到 GitHub 或第三方识别服务。不需要 Alice 的管理令牌。要清除工作台的学校登录会话，请在「登录数据与隐私」中操作。
-- 安装环境需有 Edge WebView2 运行时，D 盘至少留出 256 MB。[离线源码包](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.5.0/KeXu-Alice-source.zip)和 [SHA-256 清单](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.5.0/SHA256SUMS.txt)供本机开发或核验。
+- 安装环境需有 Edge WebView2 运行时，D 盘至少留出 256 MB。[离线源码包](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/KeXu-Alice-source.zip)和 [SHA-256 清单](https://github.com/deliciouskfc/kexu-sis/releases/download/v1.6.0/SHA256SUMS.txt)供本机开发或核验。

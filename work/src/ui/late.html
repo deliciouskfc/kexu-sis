@@ -1,0 +1,64 @@
+<section id="lateSpace" hidden aria-labelledby="lateTitle">
+ <div class="heading laHeading">
+  <div>
+   <button class="link" id="lateBack"><i data-i="back"></i>我的预选课表</button>
+   <h1 id="lateTitle" tabindex="-1">加退课补选 <span>Late Add</span></h1>
+   <p id="lateIntro">对照正式课表，只补加还没选上的课程。</p>
+  </div>
+  <div class="actions">
+   <button class="ghost" id="lateGuide"><i data-i="book"></i>学院加课申请</button>
+   <button class="outline" id="lateSave"><i data-i="save"></i>保存进度</button>
+  </div>
+ </div>
+ <div class="layout" id="lateLayout">
+  <section class="card laList">
+   <div class="laPlan">
+    <div><strong id="lateName"></strong><span id="lateN"></span></div>
+    <div class="mini"><button id="lateChoose" title="导入预选课表" aria-label="导入预选课表"><i data-i="folder"></i></button><button id="latePlanPaste" title="粘贴预选课表" aria-label="粘贴预选课表"><i data-i="paste"></i></button><button id="lateAddRow" title="增加预选课程" aria-label="增加预选课程"><i data-i="plus"></i></button></div>
+   </div>
+   <div id="lateEmpty">
+    <div class="laArt" aria-hidden="true"><i data-i="calendar"></i><i data-i="plus"></i></div>
+    <h2>先导入原本想选的课</h2>
+    <p>拖入预选课表或保存的补选进度。这里不会自动加车。</p>
+    <div><button id="lateFirstFile" class="button primary"><i data-i="folder"></i>导入预选课表</button><button id="lateFirstPaste" class="outline"><i data-i="paste"></i>粘贴预选课表</button></div>
+   </div>
+   <div id="lateWarning" class="laBanner" role="alert" hidden></div>
+   <div id="lateSummary" hidden>
+    <div id="lateStrip"></div>
+    <div class="laTabBar"><div id="lateTabs" aria-label="按状态筛选课程"></div><button id="lateSelect" class="link"></button></div>
+   </div>
+   <div id="lateRows"></div>
+   <div id="lateBottom" hidden>课程名称、老师和时间来自本机 SIS 目录，仅供参考。班次与名额以当期 SIS 为准。</div>
+  </section>
+  <aside class="card runPanel laPanel">
+   <h2><i data-i="calendar"></i>核对正式课表</h2>
+   <div class="laTermGrid">
+    <label for="lateTerm" class="field">目标学期</label><div class="select"><select id="lateTerm"></select><i data-i="down"></i></div>
+    <label for="lateCareer" class="field">课程层次</label><div class="select"><select id="lateCareer"></select><i data-i="down"></i></div>
+   </div>
+   <div id="lateSource" aria-live="polite" class="laSource"></div>
+   <div id="lateStatus" aria-live="polite" role="status" hidden></div>
+   <div id="lateWork" hidden><button class="button stop" id="lateStop">停止执行</button></div>
+   <button id="lateShow" class="link" hidden>查看 SIS 窗口<i data-i="external"></i></button>
+   <div id="lateTools" hidden><button class="link" id="lateValid" hidden>只选验证通过的课</button><button class="link" id="lateReport"><i data-i="download"></i>导出结果</button></div>
+   <div class="laRead">
+    <button class="button primary" id="lateRead"><i data-i="refresh"></i><span>读取 SIS 正式课表</span></button>
+    <button class="link" id="latePaste"><i data-i="paste"></i>粘贴已选课程</button>
+    <button class="link" id="lateCurrent" hidden>读取 SIS 当前列表</button>
+   </div>
+   <div id="lateActions" hidden>
+    <div class="laCount"><b>本次补选</b><strong id="lateCount"></strong></div>
+    <div id="lateChosen"></div>
+    <div class="select"><select aria-label="补选执行方式" id="lateMode">
+     <option value="validate">只加车并验证</option>
+     <option value="prepare">进入补选确认页</option>
+     <option value="register">验证通过后正式补选</option>
+    </select><i data-i="down"></i></div>
+    <p class="subtle" id="lateHint"></p>
+    <label id="lateConsentBox" class="consent" hidden><input type="checkbox" id="lateConsent"><span id="lateConsentText"></span></label>
+    <button class="button primary" id="lateRun"></button>
+   </div>
+   <p id="lateLimit">只在学校开放期间办理。需要学院审批时，请在 SIS 提交加课申请。</p>
+  </aside>
+ </div>
+</section>

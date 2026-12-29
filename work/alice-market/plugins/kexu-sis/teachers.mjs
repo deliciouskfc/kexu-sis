@@ -43,7 +43,9 @@ export function teachers(row) {
       .normalize('NFKC')
       .replace(/\bN\s*\/\s*A\b/gi, '')
       .split(/[\n\r;；、|｜/／&]+/)) {
-      const name = nameOf(part)
+      // SIS may separate instructors with a comma followed by a line break.
+      // Preserve commas inside a single "Surname, Given" display name.
+      const name = nameOf(part.replace(/,\s*$/, ''))
       if (name && !unique.has(keyOf(name))) unique.set(keyOf(name), name)
     }
   }

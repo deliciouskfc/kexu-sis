@@ -1,24 +1,26 @@
 import * as T from './teachers.mjs'
 import { CartTask } from './cart.mjs'
+import { schedulePage } from './schedule-page.mjs'
 import { sisPage } from './sis-page.mjs'
 import { term as termOf } from './plan.mjs'
 import { checkTerm, ensure, preferences, schedule } from './planner.mjs'
 import { codeRe, kind, open, reason, slots } from './schedule.mjs'
 
 const sis = 'https://sis.cuhk.edu.cn'
+const list = sis + '/psp/csprd/EMPLOYEE/HRMS/c/SA_LEARNER_SERVICES.SSR_SSENRL_LIST.GBL'
 const cart =
   sis + '/psp/csprd/EMPLOYEE/HRMS/c/SA_LEARNER_SERVICES_2.SSR_SSENRL_CART.GBL?Page=SSR_SSENRL_CART&Action=A'
 
 // A dedicated Playwright Page is supplied by the caller, never obtained from
 // Alice, a debugging port or a browser profile. The only browser function is
-// the static, origin-checked sisPage. Do not run it on authentication pages.
+// a static, origin-checked SIS page adapter. Do not run it on authentication pages.
 export function browserBridge(page) {
   ensure(
     page &&
       ['goto', 'url', 'evaluate', 'bringToFront', 'isClosed'].every((k) => typeof page[k] === 'function'),
     '请提供独立的 SIS 浏览器标签页。',
   )
-  let previewing = false
+  let previewing = false, onList = false
   return async (op, args = {}) => {
     if (page.isClosed()) return { type: 'closed' }
     if (op === 'focus') {
@@ -35,15 +37,35 @@ export function browserBridge(page) {
       url.protocol === 'https:' &&
       (url.hostname.endsWith('.cuhk.edu.cn') ||
         ['login.microsoftonline.com', 'login.live.com'].includes(url.hostname))
+    if (op === 'listOpen') {
+      if (!signed && login && (!onSis || url.pathname.startsWith('/sso/') || url.searchParams.has('cmd')))
+        return true
+      ensure(url.href === 'about:blank' || onSis, '请提供空白标签页或 SIS 页面。')
+      onList = true
+      if (args.current === true && signed && /\/(?:h\/|c\/SA_LEARNER_SERVICES(?:_2)?\.SSR_SSENRL_LIST\.GBL\/?$)/i.test(url.pathname)) return true
+      await page.goto(list, { waitUntil: 'domcontentloaded', timeout: 30000 })
+      return true
+    }
+    if (op === 'listScan' || op === 'listAct') {
+      if (!signed) return op === 'listAct' ? { error: 'stale' } : { type: login ? 'login' : 'blocked' }
+      if (!/\/(?:h\/|c\/SA_LEARNER_SERVICES(?:_2)?\.SSR_SSENRL_LIST\.GBL\/?$)/i.test(url.pathname))
+        return op === 'listAct' ? { error: 'stale' } : { type: 'home' }
+      try {
+        return await page.evaluate(schedulePage, { op, key: args.key, stamp: args.stamp })
+      } catch {
+        return op === 'listAct' ? { error: 'stale' } : { type: page.isClosed() ? 'closed' : 'busy' }
+      }
+    }
     if (op === 'open' || op === 'navigate') {
       if (
         op === 'open' &&
-        !previewing &&
+        !previewing && !onList &&
         (signed || (login && (!onSis || url.pathname.startsWith('/sso/') || url.searchParams.has('cmd'))))
       )
         return true
       ensure(url.href === 'about:blank' || onSis, '请提供空白标签页或 SIS 页面。')
       previewing = false
+      onList = false
       await page.goto(cart, { waitUntil: 'domcontentloaded', timeout: 30000 })
       return true
     }

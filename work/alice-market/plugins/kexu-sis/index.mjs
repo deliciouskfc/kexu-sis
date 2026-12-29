@@ -8,9 +8,11 @@ import { planSelection, selectCourses } from './choices.mjs'
 import { registerRoutes } from './routes.mjs'
 import { CartTask } from './cart.mjs'
 import { browserBridge, plannerTask } from './catalogue.mjs'
+import { compareLateAdd, parseRoster, rosterSnapshot, selectedLateAdd } from './late-add.mjs'
+import { rosterTask, lateAddTask } from './late-task.mjs'
 import facts from './requirements.json' with { type: 'json' }
 
-const version = '1.1.0'
+const version = '1.2.0'
 const defaults = { major: '金融工程', year: 2026, term: '2620', filters: {} }
 
 function settings(input) {
@@ -97,6 +99,12 @@ function mount(ctx, config) {
     })
   }
 
+  const managed = (factory) => (bridge, notify = () => {}, timing = {}) => {
+    live()
+    ensure(typeof bridge === 'function' && typeof notify === 'function', '请连接独立 SIS 窗口。')
+    const task = factory(bridge, notify, timing)
+    return exclusive(task, (...args) => task.execute(...structuredClone(args)))
+  }
   const configure = (next) => {
     live()
     board.configure(settings(next))
@@ -145,6 +153,12 @@ function mount(ctx, config) {
       if (result.plans) counts.scheduled++
       return result
     },
+    compareLateAdd: use('compared', compareLateAdd),
+    parseRoster: (input) => { live(); return parseRoster(input) },
+    rosterSnapshot: (input) => { live(); return rosterSnapshot(input) },
+    selectedLateAdd: (result, codes) => { live(); return selectedLateAdd(result, codes) },
+    createRosterTask: managed(rosterTask),
+    createLateAddTask: managed(lateAddTask),
     createCartTask,
     createPlannerTask,
     browserBridge(page) {
@@ -199,7 +213,7 @@ export function createPlugin() {
     displayName: '课序 · 港中深 SIS 排课助手',
     category: 'external',
     version,
-    description: '按港中深修读计划、授课老师和时间偏好排课，核对预选课表与购物车。',
+    description: '按港中深修读计划、授课老师和时间偏好排课，比对正式课表，在加退课周补加缺课并验证。',
     inject: { required: [], optional: ['ui', 'http'] },
     provides: ['kexuSis'],
     defaultConfig: { ...defaults, filters: {} },

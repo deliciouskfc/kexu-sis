@@ -115,6 +115,37 @@ async function addConfirmed(plan, confirmed) {
 - 指定老师后，加车前会按当期课程目录核对讲课、辅导和实验班的授课人。目标已在车内时先只读复核。老师变更、未公布或无法核对时保留原购物车中的课程，提示人工核对，绝不自动替换。仅做 `compareCart` 比对时，快照中缺少指定老师的记录会进入 `review`。
 - 登录后停在搜课页时，插件会寻找明确的返回购物车入口。它只在限定的学校 SIS 页面操作。碰到验证码或重新登录会等待本人在学校窗口处理，不识别验证码。
 
+### 加退课周补选 · Late Add
+
+1.2.0 新增按课号比对预选清单和同学期正式课表的服务。工作台从「Late Add 补选」进入。武装舱显示入口说明，个人课程比对由本机工作台或可信宿主完成。下面使用离线测试课号。
+
+```js
+const planForAD = sis.parsePlan({text: '学期 2620\nAAA1001 L01\nBBB1002 L02\nCCC1003 L03 T01'})
+const roster = sis.parseRoster({term: '2620', career: 'UG', text: 'AAA1001 L02 已注册\nBBB1002 候补'})
+const diffAD = sis.compareLateAdd({plan: planForAD, roster, pending: []})
+// diffAD.missing 只剩 CCC1003。保留 AAA1001 已选的其他班及 BBB1002 的候补位置。
+```
+
+- 只把本人核对过的完整列表传给 `parseRoster`。独立数据源也可传 `{term, career, complete:true, rows:[{code, section, nbr, status}]}`。明确空课表才可设置 `empty:true` 和空数组。省略班次或班号仍可保护已有的课程。
+- `rows` 包含预选数据、状态、理由、班次差异、`selectable` 和默认勾选值 `checked`。已选、候补、申请中及状态不明的课程不可补加。有退选记录的课程默认不选。仅有数字班号时，先补齐课号。用 `pending` 传入学生已提交申请的课号，不会向学院提交申请。
+- `sis.createRosterTask(bridge, onProgress).execute({term, career})` 只读取学校「我的课程表」。`sis.createLateAddTask` 默认读取并比对。每次操作创建新任务。用 `task.stop()` 停止未执行步骤。
+
+```js
+const result = await sis.createLateAddTask(bridge, onProgress).execute({plan: planForAD})
+// 将 result.rows 显示给本人选择，不要直接执行返回的默认清单。
+async function validateLateSelection(plan, codes, pending, readd, consent, confirmEmpty) {
+  if (consent !== true) return
+  const task = sis.createLateAddTask(bridge, onProgress)
+  return task.execute({plan, codes, pending}, {
+    mode: 'validate', consent, readd, confirmEmpty,
+  })
+}
+```
+
+执行时重新读取正式课表。若本次要恢复已退选课程，`readd` 必须与单独确认恢复的课号一致。本学期正式课表为空时还需 `confirmEmpty: true`。登录变化、身份或学期不明、列表未完全展开时停止。插件只支持 `inspect` 和 `validate`，没有正式注册、删除、退课或提交学院申请的操作。学校页面的人工验证由学生处理。浏览器仅操作限定的课程列表及购物车界面，不读取密码或登录 Cookie。
+
+加退课周、需学院审批的加课和截止后的逾期加课适用不同流程。请查看[教务处规定](https://registry.cuhk.edu.cn/page/24)和[加课申请说明](https://registry.cuhk.edu.cn/faq/162/search)。
+
 ## 数据来源及边界
 
 - 来源为港中深教务处[本科生手册](https://registry.cuhk.edu.cn/page/22)、[金融工程](https://registry.cuhk.edu.cn/page/62)及[体育课程](https://registry.cuhk.edu.cn/page/367)等公开页面和页面列出的 PDF。加载插件本身不会发起请求。主动查阅时仅访问该站的手册页面和指定目录的 PDF，不携带凭据，不跟随重定向，每次下载限时 12 秒。公开信息保存在实例内存中，缓存至多 32 项、最长 6 小时。
@@ -130,6 +161,7 @@ async function addConfirmed(plan, confirmed) {
 | --- | --- | --- |
 | GET | `status`、`draft`、`export` | 查看计数、读取已选清单或当前正式方案 |
 | POST | `parse`、`schedule`、`compare` | 解析预选课表、按提供的班次排课、比对购物车快照 |
+| POST | `late/compare` | 仅比对请求提供的预选清单和正式课表快照，不连接 SIS |
 | POST | `study`、`quick` | 读取官网修读计划、按本人选择生成清单或课表 |
 
 其余 POST 端点只用于声明式卡片动作。没有 HTTP 接口可以连接个人浏览器、传入脚本、查询本人 SIS 或操作购物车。进程内的浏览器适配器仅供可信宿主使用。请勿把登录凭据传给插件。停用时中止官网读取，停止后续 SIS 步骤，并回收服务、卡片、状态、命令、路由和缓存。卸载时先停用，再移除插件目录并重扫。

@@ -1,9 +1,9 @@
 {
   "id": "kexu-sis",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "entry": "./index.mjs",
   "displayName": "课序 · 港中深 SIS 排课助手",
-  "description": "从港中深教务处读取修读计划，挑选体育与选修，按授课老师、时间和关联班排课。支持预选课表导入、购物车比对，连接本机 SIS 浏览器后可加车并验证。",
+  "description": "按港中深修读计划、授课老师和时间偏好排课，核对预选课表与购物车。Late Add 比对正式课表，在加退课周补加缺课并验证。",
   "category": "workflow",
   "author": "deliciouskfc",
   "license": "MIT",
@@ -12,7 +12,8 @@
     "SIS",
     "课表",
     "排课",
-    "购物车"
+    "购物车",
+    "Late Add"
   ],
   "riskTier": "medium",
   "trustLevel": "community",

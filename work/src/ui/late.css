@@ -1,0 +1,152 @@
+#lateOpen{color:var(--purple);border-color:#dad0ec;background:#faf8ff}
+#lateOpen:hover:enabled{background:#f2ebfc;border-color:#ba9bdf}
+#lateOpen b{font-weight:650}
+#lateSpace{padding-bottom:6px}
+.laHeading{padding-top:18px}
+.laHeading .actions{padding-bottom:8px}
+#lateBack{font-size:12px;margin:0 0 6px;color:#63587a}
+#lateBack svg{width:14px;height:14px}
+#lateTitle{outline:none;display:flex;align-items:baseline;gap:11px}
+#lateTitle span{font-size:18px;font-weight:620;color:var(--purple);letter-spacing:-.25px}
+#lateIntro{color:#655e76;margin-top:6px;font-size:13px}
+.laList{overflow:hidden;min-width:0}
+.laPlan,.laPlan>div:first-child,.laTabBar,#lateTabs,#lateStrip,.laRow,.laPick,.laTop,.laLinks,.laCount,#lateBottom,.laNoRows,#lateEmpty>div:last-child{display:flex;align-items:center}
+.laPlan,.laTabBar,.laTop,.laCount,#lateBottom{justify-content:space-between}
+.laPlan{padding:15px 19px;border-bottom:1px solid #ebe9f0;gap:10px}
+.laPlan>div:first-child{gap:10px;min-width:0}
+#lateName{font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#lateN{color:#6c657b;flex:none;font-size:12px}
+#lateEmpty{text-align:center;padding:65px 22px 72px;line-height:1.65}
+#lateEmpty h2{font-size:21px}
+#lateEmpty p{margin:6px auto 24px;color:#6d657e;font-size:13px;max-width:328px}
+#lateEmpty>div:last-child{justify-content:center;gap:8px;flex-wrap:wrap}
+#lateEmpty button{width:auto;height:40px;font-size:13px}
+.laArt{position:relative;display:grid;place-items:center;margin:0 auto 26px;width:92px;height:84px;border-radius:22px;background:linear-gradient(145deg,#f5efff,#e5d8fa);transform:rotate(-5deg);color:#693eaf}
+.laArt>i:first-child svg{width:50px;height:50px;stroke-width:1.4}
+.laArt>i:last-child{position:absolute;right:-10px;bottom:-7px;background:#6239a1;padding:7px;border:3px solid white;border-radius:50%;color:white;transform:rotate(5deg)}
+.laArt>i:last-child svg{width:20px;height:20px}
+#lateSummary{padding:15px 20px 2px}
+#lateStrip{height:5px;border-radius:5px;overflow:hidden;gap:3px}
+#lateStrip span{height:100%;background:#dcb26f;border-radius:2px}
+#lateStrip .missing{background:#8354c5}
+#lateStrip .enrolled{background:#33a285}
+.laTabBar{margin-top:8px;gap:4px;flex-wrap:wrap}
+#lateTabs{gap:16px;flex-wrap:wrap}
+#lateTabs button{font-size:12.5px;font-weight:500;gap:5px;min-height:39px;color:#6b6577;white-space:nowrap;position:relative}
+#lateTabs button[aria-pressed=true]{color:var(--purple);font-weight:650}
+#lateTabs button[aria-pressed=true]:after{content:'';position:absolute;bottom:-3px;height:3px;border-radius:3px;background:var(--purple);left:0;right:0}
+#lateTabs button b{font-variant-numeric:tabular-nums}
+#lateSelect{font-size:12px;color:var(--purple)}
+.laRow{position:relative;align-items:flex-start;flex-wrap:wrap;border-top:1px solid #eeecf3;padding:14px 19px;gap:4px 12px;transition:background .16s}
+.laRow:first-child{border-top-color:#e9e4f0}
+.laRow.taking{background:#fbf9ff;box-shadow:inset 3px 0 #8959c9}
+.laRow:hover{background:#faf9fd}
+.laPick{gap:13px;align-items:flex-start;flex:1;min-width:200px}
+.laPick:has(input:not(:disabled)){cursor:pointer}
+.laPick input{width:17px;height:17px;accent-color:var(--purple);margin:4px 0 0;flex:none;cursor:pointer}
+.laPick input:disabled{cursor:default}
+.laBody{flex:1;min-width:0;display:grid;gap:2px}
+.laTop{gap:10px;line-height:1.5;flex-wrap:wrap}
+.laTop strong{font-size:15.5px;font-weight:650;letter-spacing:.1px}
+.laChip{padding:3px 9px;color:#6c667d;background:#f1eff6;border-radius:6px;font-size:11.5px;white-space:nowrap;line-height:1.5;font-weight:550}
+.laChip.good,.laSource.checked{color:#15664e;background:#e9f7f0}
+.laChip.take{background:#eee6fc;color:#5c33a1}
+.laChip.warn,.laBanner{background:#fff4dd;color:#865018}
+.laInfo,.laPins,.laBody small,.laDetail,.laBanner,.laSource,#lateStatus,#lateChosen{overflow-wrap:anywhere;font-size:12.5px;line-height:1.55}
+.laInfo{color:#585369}
+.laPins{color:var(--purple);font-weight:550}
+.laBody small{color:#716b7c}
+.laClassName{font-size:13.5px;line-height:1.5;overflow-wrap:anywhere;color:#39304e;font-weight:560}
+.laCache{font-size:12px;color:#6a6279;line-height:1.6;overflow-wrap:anywhere}
+.laCache time{font-size:11.5px;color:#726981}
+.laDifferent{font-weight:550;color:#14634d}
+.laDetail.good{color:#126448}
+.laDetail.take{color:#5e35a4}
+.laLinks{gap:12px;width:100%;padding-left:30px}
+.laLinks button{color:#65537e;font-size:12px;min-height:25px;gap:4px}
+.laLinks svg{height:12px;width:12px}
+.laIcon{display:flex;justify-content:center;align-items:center;width:17px;height:20px;color:#9e7231;margin-top:2px}
+.laRow.enrolled .laIcon{color:#21856a;background:#eaf7f1;border-radius:50%;width:18px;height:18px;margin:3px -1px 0 0}
+.laRow.enrolled .laIcon svg{width:13px;height:13px;stroke-width:2.4}
+.laDetail{width:100%;padding-left:30px;color:#704820}
+.laNoRows{justify-content:center;gap:7px;border-top:1px solid var(--line);padding:38px 20px;color:var(--muted)}
+#lateBottom{border-top:1px solid var(--line);padding:11px 19px;gap:10px;flex-wrap:wrap}
+#lateBottom{font-size:12px;line-height:1.5;color:#716b7c}
+#lateTools{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin-top:6px}
+#lateTools button{color:var(--purple);font-size:12px;min-height:28px}
+#lateTools svg{height:14px;width:14px}
+#lateShow{min-height:25px}
+#lateStatus{white-space:pre-line}
+.laPanel:has(#lateWork:not([hidden])) .laRead{display:none}
+.laPanel:has(#lateWork:not([hidden])) #lateHint{display:none}
+.laBanner{margin:12px 18px;padding:11px 14px;border-radius:9px}
+.laPanel{max-height:calc(100vh - 28px);overflow:auto;scrollbar-width:thin;scrollbar-color:#d8cde9 transparent}
+.laPanel select{min-width:0}
+.laTermGrid .field{margin-top:12px}
+.laSource{color:#665a77;background:#f6f4f9;padding:11px 13px;border-radius:9px;margin-top:16px}
+.laRead{margin-top:13px;text-align:center}
+#lateRead{width:100%;height:41px}
+#latePaste,#lateCurrent,#lateShow{color:var(--purple);font-size:12.5px;margin:5px 4px 0}
+#lateActions{margin-top:12px;border-top:1px solid var(--line);padding-top:15px}
+.laCount{font-size:14.5px}
+#lateCount{color:var(--purple)}
+#lateChosen{color:#514564;margin:5px 0 11px;max-height:128px;overflow:auto;scrollbar-width:thin}
+#lateChosen span{display:block;line-height:1.65}
+#lateChosen span+span{border-top:1px solid #f2eff6}
+#lateHint{margin-top:7px}
+#lateRun,#lateStop{height:43px;margin-top:13px}
+#lateStatus{margin-top:13px;padding:10px 12px;border-radius:8px;background:#f5f1fc;color:#594576}
+#lateStatus.warn{background:#fff4df;color:#81501e}
+#lateStatus.ok{background:#eaf7f2;color:#17684f}
+#lateLimit{font-size:12px;color:#756e80;line-height:1.6;margin-top:12px}
+.laApplyCourse{font-weight:600;color:var(--purple)}
+#latePreview{margin:10px 0;color:#583f7a;background:#f3eefb}
+.laGuide{overflow-wrap:anywhere}
+@media(min-width:791px) and (max-width:955px){
+ .actions #lateOpen,.actions #template,.actions #sample,.actions #quickPlan{padding-inline:9px}
+ #lateTabs{gap:10px}
+}
+@media(max-width:790px){
+ #intake .heading,.laHeading{align-items:flex-start;flex-direction:column;gap:10px}
+ #intake .actions,.laHeading .actions{flex-wrap:wrap;gap:5px;padding-bottom:0}
+ .laHeading .actions{margin-left:-8px}
+ #lateLayout{grid-template-columns:minmax(0,1fr)}
+ .laPanel{max-height:none;overflow:visible}
+ .laTermGrid{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:9px;margin-top:15px}
+ .laTermGrid .field{margin:0}
+ #lateSpace:has(#lateName:not(:empty)) .laPanel{order:-1}
+ #lateLayout:has(#lateEmpty:not([hidden])) .laPanel{order:1}
+ #lateStop{position:fixed;bottom:14px;left:14px;width:calc(100% - 28px);z-index:7;box-shadow:0 4px 12px #3b163023}
+ body:has(#lateWork:not([hidden])){padding-bottom:65px}
+}
+@media(max-width:540px){
+ #lateOpen b{display:none}
+ #lateTitle span{font-size:16px}
+ .laPlan,.laRow{padding:12px 13px}
+ .laPlan .mini{gap:0}
+ #lateIntro{font-size:12px}
+ #lateEmpty{padding:40px 12px}
+ #lateEmpty h2{font-size:18px}
+ #lateEmpty button{font-size:12px;padding-inline:9px}
+ #lateSummary{padding:12px 13px 0}
+ #lateTabs{gap:9px}
+ #lateTabs button{font-size:12px;gap:3px;min-height:33px}
+ #lateTabs button[aria-pressed=true]:after{bottom:0}
+ .laTabBar{margin-top:6px}
+ #lateSelect{margin-left:auto}
+ .laRow .laPick{gap:10px}
+ .laLinks,.laDetail{padding-left:27px}
+ #lateBottom{padding:8px 13px}
+ #lateName{font-size:13px}
+ #lateTerm{font-size:12px}
+}
+@media(max-width:389px){
+ #intake .heading .actions button{font-size:11.5px;padding-inline:5px}
+ #lateTabs{gap:8px}
+ .laTermGrid{grid-template-columns:66px minmax(0,1fr)}
+ #lateTitle{gap:8px}
+}
+
+.laHintSlot{display:grid;gap:1px}
+.laHintSlot:empty{display:none}
+.laBody small.laDifferent{color:#14634d}

@@ -69,6 +69,7 @@ function idle(config) {
       field('目标学期', termName(config.term)),
       field('排课', '选择方向、替代课和体育项目'),
       field('购物车', '需连接本机 SIS 窗口'),
+      field('Late Add', '工作台 → 加退课补选 → 读取正式课表'),
     ],
     actions: [
       action('demo', '试排示例'),

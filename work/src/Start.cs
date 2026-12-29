@@ -10,14 +10,14 @@ using System.Threading;
 using System.Security.Cryptography;
 [assembly: AssemblyTitle("课序 · 港中深 SIS 选课助手")]
 [assembly: AssemblyProduct("课序")]
-[assembly: AssemblyDescription("修读计划、快速排课、购物车与选课助手")]
+[assembly: AssemblyDescription("修读计划、快速排课、购物车及加退课周补选")]
 [assembly: AssemblyVersion("1.3.0.0")]
 [assembly: AssemblyFileVersion("1.3.0.0")]
 namespace KeXu {
 internal static class Start {
  public static string Home,Work,Runtime,Profile;
  public static string Initial;
- public static bool CheckCart,QuickStart;
+ public static bool CheckCart,QuickStart,LateStart;
  static Mutex writer;
  static bool ownsWriter;
  // A new version can display a plan alongside an old instance. Keep the
@@ -64,10 +64,11 @@ internal static class Start {
 #endif
    CheckCart=args.Length==2&&args[0]=="--check-cart";
    QuickStart=args.Length==1&&args[0]=="--planner";
+   LateStart=(args.Length==1||args.Length==2)&&args[0]=="--late-add";
    using(var current=new Mutex(true,mutexName+"-1.3.0",out created)){
     if(!created)throw new InvalidOperationException("选课助手已打开。请在已有窗口中拖入课表，避免两次执行。");
     using(writer=new Mutex(true,mutexName,out ownsWriter)){
-    if(!CheckCart&&!CanWrite()){
+    if(!CheckCart&&!LateStart&&!CanWrite()){
      if(args.Length==0||QuickStart)QuickStart=true;
      else throw new InvalidOperationException("旧版课序仍在运行。请先保存原课表并关闭旧版，或单独打开新版使用快速排课。");
     }
@@ -79,7 +80,7 @@ internal static class Start {
      if(n!="Microsoft.Web.WebView2.Core"&&n!="Microsoft.Web.WebView2.WinForms")return null;
      return Assembly.Load(Bytes(n+".dll"));
     };
-    Initial=CheckCart?args[1]:args.Length==1&&!QuickStart?args[0]:null;
+    Initial=CheckCart||LateStart&&args.Length==2?args[1]:args.Length==1&&!QuickStart&&!LateStart?args[0]:null;
     try{return Run();}finally{if(ownsWriter)writer.ReleaseMutex();}
     }
    }
